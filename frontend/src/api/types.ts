@@ -70,6 +70,29 @@ export interface HeatCell {
   s: (number | null)[]
 }
 
+export interface DepartureHour {
+  delay_h: number
+  route_id: string // best route at this departure
+  worst_level: LevelName
+  no_travel_mi: number
+  unknown_mi: number
+  severe_mi: number
+  high_mi: number
+}
+
+export interface DepartureAdvice {
+  suggested: {
+    delay_h: number
+    departure_local_iso: string
+    departure_local: string
+    departure_tz: string
+    route_id: string
+    miles_by_level: Record<LevelName, number>
+    reason: string
+  } | null
+  by_hour: DepartureHour[] // delay 0 (as planned) to 24 h
+}
+
 export interface Plan {
   request: { origin: Place; destination: Place; weight_lb: number; interval_mi: number; hos: boolean }
   departure_utc: string
@@ -80,6 +103,7 @@ export interface Plan {
   recommended_route_id: string
   all_no_travel: boolean
   explanation: string[]
+  departure_advice: DepartureAdvice | null // null when the recommended route has no High+ miles
   routes: Route[]
   heatmap: { start_utc: string; hours: number; cell_deg: number; cells: HeatCell[] }
   warnings: string[]

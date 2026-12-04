@@ -10,13 +10,14 @@ import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, fetchPlan } from './api/client'
 import type { HeatMetric, Plan, PlanRequest } from './api/types'
+import { DepartureAdvice } from './components/DepartureAdvice'
 import { Legend } from './components/Legend'
 import { MapView } from './components/MapView'
 import { PlanForm } from './components/PlanForm'
 import { RouteCard } from './components/RouteCard'
 import { RouteDetail } from './components/RouteDetail'
 import { TimelineControls } from './components/TimelineControls'
-import { EMPTY_FORM, exampleForm, requestFromForm, type TripForm } from './lib/tripForm'
+import { EMPTY_FORM, exampleForm, formFromRequest, requestFromForm, requestFromPlan, type TripForm } from './lib/tripForm'
 import type { MapController } from './map/MapController'
 
 const PANEL_WIDTH = 420
@@ -78,6 +79,14 @@ export default function App() {
     const f = exampleForm(form)
     setForm(f)
     submit(requestFromForm(f))
+  }
+
+  /** Re-run the current plan with another departure; the form follows. */
+  const planAt = (departureLocalIso: string) => {
+    if (!plan) return
+    const req = requestFromPlan(plan, departureLocalIso)
+    setForm(formFromRequest(req))
+    submit(req)
   }
 
   useEffect(() => { controller?.setPlan(plan) }, [controller, plan])
@@ -150,6 +159,16 @@ export default function App() {
                   ))}
                 </Stack>
               </Alert>
+
+              {plan.departure_advice && (
+                <DepartureAdvice
+                  advice={plan.departure_advice}
+                  departureUtc={plan.departure_utc}
+                  originTz={plan.origin_tz}
+                  disabled={loading}
+                  onPlanAt={planAt}
+                />
+              )}
 
               <Typography variant="overline" color="text.secondary">
                 Routes · departing {plan.departure_local} {plan.departure_tz}
