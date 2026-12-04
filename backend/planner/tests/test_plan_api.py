@@ -106,6 +106,14 @@ def test_hos_makes_trip_longer(mocked):
     assert with_hos["elapsed_s"] > plain["elapsed_s"] + 10 * 3600
 
 
+def test_missing_departure_means_now(mocked):
+    body = _payload()
+    del body["departure_local"]
+    d = _post(body).json()
+    dep = datetime.fromisoformat(d["departure_utc"].replace("Z", "+00:00"))
+    assert abs((dep - datetime.now(dep.tzinfo)).total_seconds()) < 6 * 60
+
+
 @pytest.mark.parametrize("override,field", [
     ({"weight_lb": 500}, "weight_lb"),
     ({"interval_mi": 30}, "interval_mi"),

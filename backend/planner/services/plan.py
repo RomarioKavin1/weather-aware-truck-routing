@@ -17,11 +17,12 @@ from ..domain.weather_lookup import HOUR, conditions_at
 from . import alternatives, heatmap, weather
 
 ROUTE_IDS = "ABC"
-LOCATION_BUDGET = 450          # Open-Meteo locations per plan
-HEATMAP_MAX_CELLS = 260
-CHECKPOINT_SNAP_DEG = (0.1, 0.15, 0.2, 0.3, 0.5)
+LOCATION_BUDGET = 300          # Open-Meteo locations per plan (free tier: 600/min)
+HEATMAP_MAX_CELLS = 160
+CHECKPOINT_SNAP_DEG = (0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5)
 FORECAST_HORIZON_S = 15 * 24 * HOUR  # stay inside Open-Meteo's 16-day horizon
 TRACK_STEP_MI = 2.0
+DAY = 24 * HOUR
 
 
 @dataclass
@@ -98,10 +99,11 @@ def build_plan(req: PlanRequest) -> dict:
         warnings.append(f"Long trip: checkpoint weather is read from a {snap_deg}° grid to stay within "
                         f"the weather API quota.")
 
-    start = int(dep_epoch // HOUR) * HOUR - HOUR
-    latest = max(r["arrival"] for r in routes)
-    end = int(math.ceil(max(latest, dep_epoch + heatmap.HOURS * HOUR) / HOUR)) * HOUR + HOUR
-    end = min(end, int(datetime.now(timezone.utc).timestamp() // HOUR) * HOUR + FORECAST_HORIZON_S)
+    # Fetch whole UTC days so plans with different departure times reuse the cache.
+    latest = max(max(r["arrival"] for r in routes), dep_epoch + heatmap.HOURS * HOUR) + HOUR
+    start = int((dep_epoch - HOUR) // DAY) * DAY
+    end = int(math.ceil(latest / DAY)) * DAY - HOUR
+    end = min(end, int(datetime.now(timezone.utc).timestamp() // DAY) * DAY + FORECAST_HORIZON_S - HOUR)
     series = weather.fetch(sorted(cp_cells | set(hm_cells)), start, end)
 
     # 4. Risk at each checkpoint, segment levels, scores.
@@ -229,6 +231,12 @@ def build_plan(req: PlanRequest) -> dict:
                  "sources": {"routing": "Valhalla (truck costing)", "weather": "Open-Meteo",
                              "geocoding": "Photon / OpenStreetMap"}},
     }
+
+
+def departure_now(origin: geo.LatLon) -> datetime:
+    """'Leave now': the next 5-minute mark on the origin's wall clock."""
+    now = datetime.now(ZoneInfo(tz_at(origin))).replace(second=0, microsecond=0, tzinfo=None)
+    return now + timedelta(minutes=5 - now.minute % 5)
 
 
 def validate_departure(departure_local: datetime, origin: geo.LatLon) -> str | None:

@@ -64,8 +64,8 @@ def _fetch_chunk(cells: list[LatLon], start: int, end: int) -> list[HourlySeries
             resp = session.get(settings.OPEN_METEO_URL, params=params, timeout=30)
         except requests.RequestException as exc:
             raise UpstreamError("The weather service could not be reached. Please retry.") from exc
-        if resp.status_code == 429 and attempt == 0:
-            time.sleep(2)
+        if resp.status_code == 429 and attempt == 0 and "Minutely" not in resp.text:
+            time.sleep(2)  # transient; a minutely-quota 429 will not clear in 2 s
             continue
         if resp.status_code == 429:
             raise UpstreamError("The weather service rate limit was reached. Please retry in a minute.",
