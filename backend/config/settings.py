@@ -63,6 +63,7 @@ REST_FRAMEWORK = {
 # External services (no API keys needed).
 VALHALLA_URL = os.environ.get("VALHALLA_URL", "https://valhalla1.openstreetmap.de/route")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
+OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org/route/v1/driving")
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io/api/")
 OUTBOUND_USER_AGENT = os.environ.get("OUTBOUND_USER_AGENT", "weather-aware-truck-routing/1.0")
 

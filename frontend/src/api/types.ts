@@ -58,7 +58,7 @@ export interface Route {
   recommended: boolean
   checkpoints: Checkpoint[]
   segments: Segment[]
-  track: [number, number, number][] // lon, lat, seconds from departure
+  track: [number, number, number, number][] // lon, lat, seconds from departure, mile
 }
 
 export interface HeatCell {

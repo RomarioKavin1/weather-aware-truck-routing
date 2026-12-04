@@ -101,6 +101,27 @@ def overlap_ratio(candidate: list[LatLon], existing: list[LatLon],
     return hits / len(cand)
 
 
+def retrace_ratio(coords: list[LatLon], sample_mi: float = 0.5, tolerance_mi: float = 0.3,
+                  min_gap_mi: float = 3.0) -> float:
+    """Share of the route that runs back over another part of itself
+    (a point within `tolerance_mi` of a point at least `min_gap_mi` further
+    along). Out-and-back spurs score high; normal routes score ~0."""
+    pts = resample(coords, cumulative_miles(coords), sample_mi)
+    gap = int(min_gap_mi / sample_mi)
+    cell = 0.01
+    buckets: dict[tuple[int, int], list[int]] = {}
+    for i, p in enumerate(pts):
+        buckets.setdefault((math.floor(p[0] / cell), math.floor(p[1] / cell)), []).append(i)
+    hits = 0
+    for i, p in enumerate(pts):
+        ki, kj = math.floor(p[0] / cell), math.floor(p[1] / cell)
+        if any(abs(i - j) > gap and haversine_mi(p, pts[j]) <= tolerance_mi
+               for di in (-1, 0, 1) for dj in (-1, 0, 1)
+               for j in buckets.get((ki + di, kj + dj), ())):
+            hits += 1
+    return hits / len(pts)
+
+
 def simplify(coords: list[LatLon], tolerance_m: float = 25.0) -> list[LatLon]:
     """Iterative Douglas–Peucker on a local equirectangular projection."""
     if len(coords) < 3:

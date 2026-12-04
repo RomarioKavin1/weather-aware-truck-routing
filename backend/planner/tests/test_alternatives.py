@@ -54,3 +54,35 @@ def test_via_point_is_perpendicular_offset():
     total = geo.haversine_mi(ORIGIN, DEST)
     mid = geo.destination_point(ORIGIN, geo.bearing_deg(ORIGIN, DEST), total / 2)
     assert geo.haversine_mi(mid, via) == pytest.approx(total * 0.12, rel=0.01)
+
+
+# ---------- long trips: split into legs and join ----------
+
+from planner.services import routing  # noqa: E402
+
+
+def test_long_trip_is_split_and_joined(monkeypatch):
+    origin, dest = (40.71, -74.0), (34.05, -118.24)  # ~2,450 mi apart
+    monkeypatch.setattr(routing, "_skeleton", lambda a, b: [a, b])
+    calls = []
+
+    def fake_request(points, weight_lb, alternates):
+        calls.append(points)
+        assert geo.haversine_mi(points[0], points[-1]) <= routing.MAX_LEG_STRAIGHT_MI
+        return [_route([points[0], points[-1]], 10), _route([points[0], points[-1]], 11)]
+
+    monkeypatch.setattr(routing, "_request", fake_request)
+    routes = routing.fetch_routes([origin, dest], 40_000, alternates=2)
+    assert len(calls) >= 3
+    assert len(routes) == 2
+    best = routes[0]
+    assert best.coords[0] == origin and best.coords[-1] == pytest.approx(dest)
+    assert best.drive_s == pytest.approx(10 * 3600 * len(calls))
+    # time profile is continuous and ends at the total
+    assert best.profile.drive_seconds_at(best.distance_mi) == pytest.approx(best.drive_s)
+    assert best.profile.drive_seconds_at(best.distance_mi / 2) == pytest.approx(best.drive_s / 2, rel=0.05)
+
+
+def test_short_trip_is_one_request(monkeypatch):
+    monkeypatch.setattr(routing, "_request", lambda p, w, a: ["single"])
+    assert routing.fetch_routes([ORIGIN, DEST], 40_000) == ["single"]

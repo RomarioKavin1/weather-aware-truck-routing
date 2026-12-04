@@ -74,17 +74,17 @@ def assess(wind_mph: float, rain_in_hr: float, snow_in_hr: float, weight_lb: flo
     wind = classify_wind(wind_mph)
     rain = classify_rain(rain_in_hr)
     snow = classify_snow(snow_in_hr)
-    candidates.append((wind, f"Wind {wind_mph:.0f} mph → {wind.label}"))
+    candidates.append((wind, f"Wind {wind_mph:.1f} mph → {wind.label}"))
     candidates.append((rain, f"Rain {rain_in_hr:.2f} in/hr → {rain.label}"))
     candidates.append((snow, f"Snow {snow_in_hr:.2f} in/hr → {snow.label}"))
 
     # Load rules can only raise the level.
     if 45 <= wind_mph < NO_TRAVEL_WIND_MPH and weight_lb > HEAVY_LOAD_NO_TRAVEL_LB:
         candidates.append((Level.NO_TRAVEL,
-                           f"Wind {wind_mph:.0f} mph + {weight_lb:,.0f} lb load → No Travel (load rule)"))
+                           f"Wind {wind_mph:.1f} mph + {weight_lb:,.0f} lb load → No Travel (load rule)"))
     elif 35 <= wind_mph < 45 and weight_lb > HEAVY_LOAD_SEVERE_LB:
         candidates.append((Level.SEVERE,
-                           f"Wind {wind_mph:.0f} mph + {weight_lb:,.0f} lb load → Severe (load rule)"))
+                           f"Wind {wind_mph:.1f} mph + {weight_lb:,.0f} lb load → Severe (load rule)"))
 
     level = max(level for level, _ in candidates)
     if level == Level.LOW:

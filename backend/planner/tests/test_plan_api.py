@@ -119,6 +119,7 @@ def test_missing_departure_means_now(mocked):
     ({"interval_mi": 30}, "interval_mi"),
     ({"departure_local": "2020-01-01T08:00"}, "departure_local"),
     ({"destination": {"lat": 41.881, "lon": -87.631}}, "destination"),
+    ({"departure_local": (datetime.now() + timedelta(days=8)).strftime("%Y-%m-%dT%H:00")}, "departure_local"),
 ])
 def test_validation(override, field):
     resp = _post(_payload(**override))

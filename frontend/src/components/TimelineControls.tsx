@@ -12,11 +12,13 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { HeatMetric, Plan } from '../api/types'
+import type { HeatMetric, Plan, Route } from '../api/types'
+import { positionAt } from '../lib/track'
 import type { MapController } from '../map/MapController'
 
 interface Props {
   plan: Plan
+  route: Route | null
   controller: MapController | null
   metric: HeatMetric
   onMetric: (m: HeatMetric) => void
@@ -33,7 +35,7 @@ const MARKS = [0, 12, 24, 36, 48].map((v) => ({ value: v, label: `${v}h` }))
  * the app. The parent remounts this component (via `key`) for each new plan,
  * which resets it to departure.
  */
-export function TimelineControls({ plan, controller, metric, onMetric, heatVisible, onHeatVisible }: Props) {
+export function TimelineControls({ plan, route, controller, metric, onMetric, heatVisible, onHeatVisible }: Props) {
   const max = plan.heatmap.hours
   const [t, setT] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -69,38 +71,49 @@ export function TimelineControls({ plan, controller, metric, onMetric, heatVisib
   }, [playing, max, controller])
 
   const label = fmt.format(new Date(start + t * 3600_000))
+  const pos = route ? positionAt(route, t * 3600) : null
+  const truckStatus = !route || !pos ? null
+    : pos.arrived ? `${route.name} truck has arrived`
+      : `${route.name} truck at mile ${pos.mile.toFixed(0)} of ${route.distance_mi.toFixed(0)}`
 
   return (
     <Paper
       sx={{
-        position: 'absolute', left: '50%', bottom: 28, transform: 'translateX(-50%)',
+        position: 'absolute', left: '50%', bottom: { xs: 34, md: 28 }, transform: 'translateX(-50%)',
         width: 'min(640px, calc(100% - 32px))', px: 2, pt: 1.25, pb: 0.5,
         border: '1px solid', borderColor: 'divider', boxShadow: '0 8px 24px rgba(15,61,62,0.14)',
       }}
     >
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.75 }}>
         <Tooltip title={playing ? 'Pause' : 'Play forecast'}>
           <IconButton size="small" color="primary" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
             {playing ? <PauseRounded /> : <PlayArrowRounded />}
           </IconButton>
         </Tooltip>
-        <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Box sx={{ minWidth: 180, flex: 1 }}>
           <Typography variant="overline" color="text.secondary" component="div" sx={{ lineHeight: 1.4 }}>
-            Corridor forecast · +{t.toFixed(1)} h from departure
+            Corridor forecast · +{t.toFixed(1)} h
           </Typography>
           <Typography variant="body2" sx={{ fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>{label}</Typography>
+          {truckStatus && (
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+              {truckStatus}
+            </Typography>
+          )}
         </Box>
-        <ToggleButtonGroup size="small" exclusive value={metric} onChange={(_, v) => v && onMetric(v)} aria-label="Heatmap layer">
-          <ToggleButton value="risk">Risk</ToggleButton>
-          <ToggleButton value="wind">Wind</ToggleButton>
-          <ToggleButton value="rain">Rain</ToggleButton>
-          <ToggleButton value="snow">Snow</ToggleButton>
-        </ToggleButtonGroup>
-        <Tooltip title={heatVisible ? 'Hide heatmap' : 'Show heatmap'}>
-          <IconButton size="small" onClick={() => onHeatVisible(!heatVisible)} aria-label="Toggle heatmap">
-            {heatVisible ? <VisibilityOutlined fontSize="small" /> : <VisibilityOffOutlined fontSize="small" />}
-          </IconButton>
-        </Tooltip>
+        <Stack direction="row" sx={{ alignItems: 'center' }}>
+          <ToggleButtonGroup size="small" exclusive value={metric} onChange={(_, v) => v && onMetric(v)} aria-label="Heatmap layer">
+            <ToggleButton value="risk">Risk</ToggleButton>
+            <ToggleButton value="wind">Wind</ToggleButton>
+            <ToggleButton value="rain">Rain</ToggleButton>
+            <ToggleButton value="snow">Snow</ToggleButton>
+          </ToggleButtonGroup>
+          <Tooltip title={heatVisible ? 'Hide heatmap' : 'Show heatmap'}>
+            <IconButton size="small" onClick={() => onHeatVisible(!heatVisible)} aria-label="Toggle heatmap">
+              {heatVisible ? <VisibilityOutlined fontSize="small" /> : <VisibilityOffOutlined fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        </Stack>
       </Stack>
       <Box sx={{ px: 1 }}>
         <Slider

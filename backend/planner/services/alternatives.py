@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 WANTED = 3
 MAX_DURATION_RATIO = 1.6   # reject detours > 60% slower than the fastest route
 MAX_OVERLAP = 0.75         # reject candidates sharing > 75% of an existing route
+MAX_RETRACE = 0.05         # reject detours that drive out and back along the same road
 PROVIDER_DUPLICATE = 0.95
 
 # (fraction along the straight line, offset as a share of trip length, side)
@@ -48,6 +49,8 @@ def via_point(origin: geo.LatLon, dest: geo.LatLon, fraction: float, offset_shar
 
 def is_acceptable(candidate: RawRoute, accepted: list[RawRoute], fastest_s: float) -> bool:
     if candidate.drive_s > fastest_s * MAX_DURATION_RATIO:
+        return False
+    if geo.retrace_ratio(candidate.coords) > MAX_RETRACE:
         return False
     return all(geo.overlap_ratio(candidate.coords, r.coords) <= MAX_OVERLAP for r in accepted)
 

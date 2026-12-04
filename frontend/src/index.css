@@ -44,3 +44,8 @@ html, body, #root { height: 100%; }
   text-shadow: 0 0 2px #0F3D3E, 0 0 2px #0F3D3E;
 }
 .route-badge:focus-visible { outline: 3px solid #F2C14E; outline-offset: 1px; }
+
+/* Phones: the timeline panel needs the bottom of the map. */
+@media (max-width: 899px) {
+  .maplibregl-ctrl-scale { display: none; }
+}

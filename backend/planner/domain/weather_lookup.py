@@ -6,7 +6,8 @@ Open-Meteo hourly semantics (https://open-meteo.com/en/docs):
 
 So for an ETA of 14:20 UTC the precipitation value is the one stamped 15:00
 (it covers 14:00–15:00, the hour the truck is in), and wind is interpolated
-between 14:00 and 15:00.
+between 14:00 and 15:00. An ETA of exactly 14:00 also uses the 15:00 value:
+the truck is entering the 14:00–15:00 hour, not leaving the one before.
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ def conditions_at(series: HourlySeries, epoch: float) -> Conditions | None:
     frac = (rel - i0 * HOUR) / HOUR
 
     # Precipitation: the bucket stamped at the end of the hour the truck is in.
-    bucket = i0 + 1 if frac > 0 else i0
+    bucket = i0 + 1
     rain = _get(series.rain_in, bucket)
     snow = _get(series.snow_in, bucket)
 

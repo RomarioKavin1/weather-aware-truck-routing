@@ -12,6 +12,7 @@ import {
 } from 'maplibre-gl'
 import type { Checkpoint, HeatMetric, Plan, Route } from '../api/types'
 import { LEVEL_COLOR, LEVEL_LABEL, METRIC_RAMP, METRIC_VISIBLE_AT } from '../lib/risk'
+import { positionAt } from '../lib/track'
 import { splitBySegments } from './geometry'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
@@ -46,7 +47,7 @@ function checkpointPopupHtml(cp: Checkpoint, routeName: string): string {
       <div class="cp-eta">${escapeHtml(cp.eta_local)} <span>${escapeHtml(cp.eta_tz)}</span>
         <em>+${cp.hours_from_departure.toFixed(1)} h</em></div>
       <table>
-        <tr><td>Wind</td><td>${fmt(cp.wind_mph, 0, 'mph')}${cp.gust_mph !== null ? ` <small>(gust ${cp.gust_mph.toFixed(0)})</small>` : ''}</td></tr>
+        <tr><td>Wind</td><td>${fmt(cp.wind_mph, 1, 'mph')}${cp.gust_mph !== null ? ` <small>(gust ${cp.gust_mph.toFixed(0)})</small>` : ''}</td></tr>
         <tr><td>Rain</td><td>${fmt(cp.rain_in_hr, 2, 'in/hr')}</td></tr>
         <tr><td>Snow</td><td>${fmt(cp.snow_in_hr, 2, 'in/hr')}</td></tr>
       </table>
@@ -348,6 +349,7 @@ export class MapController {
     await this.ready
     this.heatVisible = visible
     this.map.setLayoutProperty('heat', 'visibility', visible ? 'visible' : 'none')
+    if (visible) this.applyHeatPaint() // time may have moved while hidden
   }
 
   async setMetric(metric: HeatMetric) {
@@ -389,9 +391,12 @@ export class MapController {
     const f = t - h0
     const a: ExpressionSpecification = ['get', `${key}${h0}`]
     const b: ExpressionSpecification = ['get', `${key}${h1}`]
-    // Blend between neighbouring forecast hours for smooth scrubbing.
-    const value: ExpressionSpecification = ['+', ['*', a, 1 - f], ['*', b, f]]
-    const missing: ExpressionSpecification = ['any', ['<', a, 0], ['<', b, 0]]
+    // Continuous measurements blend between neighbouring forecast hours for
+    // smooth scrubbing. Risk levels are categories, so they use the nearest
+    // hour: a blend of Low and No Travel would show High, which never occurs.
+    const nearest = f < 0.5 ? a : b
+    const value: ExpressionSpecification = this.metric === 'risk' ? nearest : ['+', ['*', a, 1 - f], ['*', b, f]]
+    const missing: ExpressionSpecification = this.metric === 'risk' ? ['<', nearest, 0] : ['any', ['<', a, 0], ['<', b, 0]]
 
     const ramp = METRIC_RAMP[this.metric].stops.flat()
     const visibleAt = METRIC_VISIBLE_AT[this.metric]
@@ -405,27 +410,22 @@ export class MapController {
 
   private updateTruck() {
     const route = this.selectedRoute()
-    if (!route || !route.track.length) {
+    const pos = route ? positionAt(route, this.time * 3600) : null
+    if (!pos) {
       this.truck.remove()
       return
     }
-    const secs = this.time * 3600
-    const track = route.track
-    let lo = 0
-    let hi = track.length - 1
-    if (secs >= track[hi][2]) lo = hi
-    else {
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1
-        if (track[mid][2] <= secs) lo = mid
-        else hi = mid
-      }
-    }
-    const p = track[lo]
-    const q = track[Math.min(lo + 1, track.length - 1)]
-    const span = q[2] - p[2]
-    const f = span > 0 ? Math.min(1, Math.max(0, (secs - p[2]) / span)) : 0
-    this.truck.setLngLat([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f])
+    this.truck.setLngLat([pos.lon, pos.lat])
     if (!this.truck.getElement().isConnected) this.truck.addTo(this.map)
+  }
+
+  /** Fly to a checkpoint of the selected route and open its popup. */
+  async focusCheckpoint(routeId: string, index: number) {
+    await this.ready
+    const route = this.plan?.routes.find((r) => r.id === routeId)
+    const cp = route?.checkpoints[index]
+    if (!route || !cp) return
+    this.map.flyTo({ center: [cp.lon, cp.lat], zoom: Math.max(this.map.getZoom(), 8), duration: 700 })
+    this.popup.setLngLat([cp.lon, cp.lat]).setHTML(checkpointPopupHtml(cp, route.name)).addTo(this.map)
   }
 }

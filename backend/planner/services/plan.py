@@ -22,6 +22,7 @@ HEATMAP_MAX_CELLS = 160
 CHECKPOINT_SNAP_DEG = (0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5)
 FORECAST_HORIZON_S = 15 * 24 * HOUR  # stay inside Open-Meteo's 16-day horizon
 TRACK_STEP_MI = 2.0
+MAX_DEPARTURE_DAYS = 7
 DAY = 24 * HOUR
 
 
@@ -129,7 +130,7 @@ def build_plan(req: PlanRequest) -> dict:
             seg_levels.append((seg.length_mi, lv))
             r["segments"].append({"from_mile": round(seg.from_mile, 2), "to_mile": round(seg.to_mile, 2),
                                   "level": lv.name if lv is not None else "UNKNOWN"})
-        score = score_route(r["id"], r["cand"].route.drive_s, seg_levels)
+        score = score_route(r["id"], r["elapsed_s"], seg_levels)
         r["score"] = score
         scores.append(score)
     if unknown_count:
@@ -158,12 +159,12 @@ def build_plan(req: PlanRequest) -> dict:
 
     # 7. Response.
     out_routes = []
-    fastest = min(r["cand"].route.drive_s for r in routes)
+    fastest = min(r["elapsed_s"] for r in routes)
     for r in routes:
         raw = r["cand"].route
         score = r["score"]
         tags = []
-        if raw.drive_s == fastest:
+        if r["elapsed_s"] == fastest:
             tags.append("Fastest")
         if r["cand"].source == "generated":
             tags.append("Generated alternative")
@@ -171,7 +172,7 @@ def build_plan(req: PlanRequest) -> dict:
         for m in [i * TRACK_STEP_MI for i in range(int(raw.distance_mi // TRACK_STEP_MI) + 1)] + [raw.distance_mi]:
             lat, lon = geo.point_at_mile(raw.coords, raw.cum_mi, m)
             track.append([round(lon, 5), round(lat, 5),
-                          round(eta.elapsed_seconds(raw.profile.drive_seconds_at(m), req.hos))])
+                          round(eta.elapsed_seconds(raw.profile.drive_seconds_at(m), req.hos)), round(m, 1)])
         checkpoints = []
         for cp in r["cps"]:
             tz = tz_at(cp["point"])
@@ -245,6 +246,9 @@ def validate_departure(departure_local: datetime, origin: geo.LatLon) -> str | N
     now = datetime.now(tz)
     if dep < now - timedelta(minutes=15):
         return "Departure time is in the past."
-    if dep > now + timedelta(days=10):
-        return "Departure must be within the next 10 days (weather forecast horizon)."
+    if dep > now + timedelta(days=MAX_DEPARTURE_DAYS):
+        return f"Departure must be within the next {MAX_DEPARTURE_DAYS} days (reliable forecast range)."
+    roundtrip = dep.astimezone(timezone.utc).astimezone(tz).replace(tzinfo=None)
+    if roundtrip != departure_local:
+        return "That local time does not exist at the origin (clocks spring forward). Pick another time."
     return None

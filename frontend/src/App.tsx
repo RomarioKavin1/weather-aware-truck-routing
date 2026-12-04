@@ -14,14 +14,33 @@ import { Legend } from './components/Legend'
 import { MapView } from './components/MapView'
 import { PlanForm } from './components/PlanForm'
 import { RouteCard } from './components/RouteCard'
+import { RouteDetail } from './components/RouteDetail'
 import { TimelineControls } from './components/TimelineControls'
 import type { MapController } from './map/MapController'
 
 const PANEL_WIDTH = 420
 
+function recommendationSeverity(plan: Plan): 'success' | 'warning' | 'error' {
+  if (plan.all_no_travel) return 'error'
+  const best = plan.routes.find((r) => r.recommended)
+  const worst = best?.summary.max_level
+  return worst === 'HIGH' || worst === 'SEVERE' ? 'warning' : 'success'
+}
+
+function recommendationTitle(plan: Plan): string {
+  if (plan.all_no_travel) return 'No safe route at this departure time'
+  const best = plan.routes.find((r) => r.recommended)
+  const m = best?.summary.miles_by_level
+  if (m && (m.SEVERE > 0 || m.HIGH > 0)) {
+    return `Take Route ${plan.recommended_route_id}, the least risky option. Expect ${m.SEVERE > 0 ? `${m.SEVERE.toFixed(0)} Severe` : `${m.HIGH.toFixed(0)} High`} miles.`
+  }
+  return `Take Route ${plan.recommended_route_id}`
+}
+
 export default function App() {
   const [controller, setController] = useState<MapController | null>(null)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [planVersion, setPlanVersion] = useState(0) // remounts the timeline for every new response
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -40,6 +59,7 @@ export default function App() {
     try {
       const p = await fetchPlan(req, ctrl.signal)
       setPlan(p)
+      setPlanVersion((v) => v + 1)
       setSelected(p.recommended_route_id)
     } catch (e) {
       if (ctrl.signal.aborted) return
@@ -57,16 +77,20 @@ export default function App() {
   useEffect(() => { controller?.setMetric(metric) }, [controller, metric])
   useEffect(() => { controller?.setHeatVisible(heatVisible) }, [controller, heatVisible])
 
+  const selectedRoute = plan?.routes.find((r) => r.id === selected) ?? null
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: { xs: 'column-reverse', md: 'row' }, height: { md: '100vh' }, bgcolor: 'background.default' }}>
+    <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, height: { md: '100vh' }, bgcolor: 'background.paper' }}>
+      {/* Desktop: one scrolling side panel. Phone: form, then map, then results. */}
       <Box
         component="aside"
         sx={{
+          display: { xs: 'contents', md: 'block' },
           width: { md: PANEL_WIDTH }, flexShrink: 0, overflowY: { md: 'auto' }, bgcolor: 'background.paper',
           borderRight: { md: '1px solid' }, borderColor: { md: 'divider' },
         }}
       >
-        <Box sx={{ px: 2.5, pt: 2.5, pb: 2 }}>
+        <Box sx={{ px: 2.5, pt: 2.5, pb: 2, order: { xs: 1, md: 0 } }}>
           <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 0.5 }}>
             <Box component="img" src="/favicon.svg" alt="" sx={{ width: 28, height: 28 }} />
             <Typography variant="h1">Weather-Aware Truck Routing</Typography>
@@ -77,9 +101,9 @@ export default function App() {
           <PlanForm loading={loading} fieldErrors={fieldErrors} onSubmit={submit} />
         </Box>
 
-        <Divider />
+        <Divider sx={{ display: { xs: 'none', md: 'block' } }} />
 
-        <Box sx={{ px: 2.5, py: 2 }} aria-live="polite">
+        <Box sx={{ px: 2.5, py: 2, order: { xs: 3, md: 0 } }} aria-live="polite">
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
           {loading && !plan && (
@@ -98,14 +122,12 @@ export default function App() {
             <Box sx={{ opacity: loading ? 0.5 : 1, transition: 'opacity 150ms' }}>
               <Typography variant="overline" color="text.secondary">Why this route</Typography>
               <Alert
-                severity={plan.all_no_travel ? 'error' : 'success'}
+                severity={recommendationSeverity(plan)}
                 icon={false}
                 sx={{ mb: 2, mt: 0.5, '& .MuiAlert-message': { width: '100%' } }}
               >
                 <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
-                  {plan.all_no_travel
-                    ? 'No safe route at this departure time'
-                    : `Take Route ${plan.recommended_route_id}`}
+                  {recommendationTitle(plan)}
                 </Typography>
                 <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
                   {plan.explanation.map((line) => (
@@ -129,6 +151,15 @@ export default function App() {
                 ))}
               </Stack>
 
+              {selectedRoute && (
+                <Box sx={{ mt: 2.5 }}>
+                  <RouteDetail
+                    route={selectedRoute}
+                    onFocusCheckpoint={(i) => controller?.focusCheckpoint(selectedRoute.id, i)}
+                  />
+                </Box>
+              )}
+
               {plan.warnings.length > 0 && (
                 <Stack spacing={1} sx={{ mt: 2 }}>
                   {plan.warnings.map((w) => (
@@ -140,7 +171,7 @@ export default function App() {
               )}
 
               <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
-                Click a coloured checkpoint on the map for its ETA, forecast and the rule that set its level.
+                Click a checkpoint (here or on the map) for its ETA, forecast and the rule that set its level.
                 Routing: {plan.meta.sources.routing}. Weather: {plan.meta.sources.weather}.
               </Typography>
             </Box>
@@ -148,14 +179,15 @@ export default function App() {
         </Box>
       </Box>
 
-      <Box component="main" sx={{ position: 'relative', flex: 1, minHeight: { xs: '62vh', md: 'auto' } }}>
+      <Box component="main" sx={{ position: 'relative', flex: 1, order: { xs: 2, md: 0 }, minHeight: { xs: '70vh', md: 'auto' } }}>
         <MapView onReady={setController} onSelectRoute={setSelected} />
         {loading && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 }} />}
         {plan && <Legend metric={metric} heatVisible={heatVisible} />}
         {plan && (
           <TimelineControls
-            key={plan.departure_utc + plan.routes.map((r) => r.id + r.distance_mi).join()}
+            key={planVersion}
             plan={plan}
+            route={selectedRoute}
             controller={controller}
             metric={metric}
             onMetric={setMetric}

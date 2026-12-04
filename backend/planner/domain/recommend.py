@@ -1,9 +1,12 @@
 """Route scoring, ranking and the human-readable "why".
 
 Ranking order (spec): fewest Severe miles, fewest High miles, lowest average
-risk, shortest travel time. No Travel miles are compared *before* all of
-those, so any route that passes through No Travel conditions ranks below
-every route that does not.
+risk, shortest travel time. Two checks come first:
+  * No Travel miles, so any route that passes through No Travel conditions
+    ranks below every route that does not;
+  * Unknown miles (no forecast at the time the truck gets there), so a route
+    cannot win just because part of it could not be assessed.
+Travel time is the trip's elapsed time (including rest breaks when enabled).
 
 Miles are rounded to 0.1 mi and average risk to 0.01 before comparing, so
 floating-point noise never decides a ranking.
@@ -31,6 +34,10 @@ class RouteScore:
         return round(self.miles_by_level["NO_TRAVEL"], 1)
 
     @property
+    def unknown_mi(self) -> float:
+        return round(self.miles_by_level[UNKNOWN], 1)
+
+    @property
     def severe_mi(self) -> float:
         return round(self.miles_by_level["SEVERE"], 1)
 
@@ -39,7 +46,7 @@ class RouteScore:
         return round(self.miles_by_level["HIGH"], 1)
 
     def key(self) -> tuple:
-        return (self.no_travel_mi, self.severe_mi, self.high_mi,
+        return (self.no_travel_mi, self.unknown_mi, self.severe_mi, self.high_mi,
                 round(self.avg_risk, 2), round(self.duration_s))
 
 
@@ -71,8 +78,14 @@ def _fmt_duration(seconds: float) -> str:
 def deciding_reason(winner: RouteScore, other: RouteScore, names: dict[str, str]) -> str:
     w, o = names[winner.route_id], names[other.route_id]
     if winner.no_travel_mi != other.no_travel_mi:
-        return (f"{w} avoids No Travel conditions that {o} runs into "
-                f"({winner.no_travel_mi:g} vs {other.no_travel_mi:g} No Travel miles).")
+        if winner.no_travel_mi == 0:
+            return (f"{w} avoids No Travel conditions that {o} runs into "
+                    f"({other.no_travel_mi:g} No Travel miles).")
+        return (f"{w} has fewer No Travel miles than {o} "
+                f"({winner.no_travel_mi:g} vs {other.no_travel_mi:g}).")
+    if winner.unknown_mi != other.unknown_mi:
+        return (f"{w} has more of its length covered by the forecast than {o} "
+                f"({winner.unknown_mi:g} vs {other.unknown_mi:g} unassessed miles).")
     if winner.severe_mi != other.severe_mi:
         return f"{w} has fewer Severe miles than {o} ({winner.severe_mi:g} vs {other.severe_mi:g})."
     if winner.high_mi != other.high_mi:

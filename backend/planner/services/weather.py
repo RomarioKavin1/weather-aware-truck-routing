@@ -71,7 +71,10 @@ def _fetch_chunk(cells: list[LatLon], start: int, end: int) -> list[HourlySeries
             raise UpstreamError("The weather service rate limit was reached. Please retry in a minute.",
                                 status=503)
         if not resp.ok:
-            reason = resp.json().get("reason", f"HTTP {resp.status_code}") if resp.content else ""
+            try:
+                reason = resp.json().get("reason", f"HTTP {resp.status_code}")
+            except ValueError:
+                reason = f"HTTP {resp.status_code}"
             raise UpstreamError(f"The weather service failed: {reason}")
         data = resp.json()
         items = data if isinstance(data, list) else [data]  # one location -> object

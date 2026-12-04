@@ -88,15 +88,15 @@ def test_precip_uses_bucket_of_current_hour_and_wind_interpolates():
     assert c.wind_mph == pytest.approx(10 + 10 * (20 / 60))
 
 
-def test_exactly_on_the_hour():
+def test_exactly_on_the_hour_uses_the_hour_ahead():
     c = conditions_at(_series(), T0 + 2 * 3600)
-    assert c.rain_in_hr == pytest.approx(0.02)
+    assert c.rain_in_hr == pytest.approx(0.03)  # bucket 02:00-03:00, stamped 03:00
     assert c.wind_mph == pytest.approx(20)
 
 
 def test_outside_forecast_is_unknown():
     assert conditions_at(_series(), T0 - 1) is None
-    assert conditions_at(_series(3), T0 + 2 * 3600 + 60) is None
+    assert conditions_at(_series(3), T0 + 2 * 3600) is None  # needs the 03:00 bucket
 
 
 # ---------- recommendation ----------
@@ -156,3 +156,24 @@ def test_all_no_travel_warning():
     b = _score("B", 1000, [(9, Level.NO_TRAVEL)])
     lines = explain(rank([a, b]), NAMES)
     assert lines[0].startswith("Every route passes through No Travel")
+
+
+def test_unknown_miles_rank_before_severe_and_high():
+    a = _score("A", 1000, [(100, Level.MODERATE), (400, None)])
+    b = _score("B", 1000, [(450, Level.LOW), (50, Level.HIGH)])
+    assert rank([a, b])[0].route_id == "B"
+
+
+def test_fewer_no_travel_wording():
+    a = _score("A", 1000, [(10, Level.NO_TRAVEL)])
+    b = _score("B", 1000, [(50, Level.NO_TRAVEL)])
+    line = explain(rank([a, b]), NAMES)[1]
+    assert line == "Route A has fewer No Travel miles than Route B (10 vs 50)."
+
+
+def test_retrace_ratio_flags_out_and_back_spur():
+    straight = [(40.0, -100.0 + i * 0.01) for i in range(300)]
+    spur = [(40.0 + i * 0.01, -98.5) for i in range(1, 40)]
+    with_spur = straight[:150] + spur + spur[::-1] + straight[150:]
+    assert geo.retrace_ratio(straight) == 0
+    assert geo.retrace_ratio(with_spur) > 0.2

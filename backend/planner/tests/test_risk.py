@@ -67,7 +67,7 @@ def test_ties_report_every_factor():
 def test_load_rule_reason_is_explicit():
     a = assess(47, 0, 0, 42_000)
     assert a.level == N
-    assert a.reasons == ["Wind 47 mph + 42,000 lb load → No Travel (load rule)"]
+    assert a.reasons == ["Wind 47.0 mph + 42,000 lb load → No Travel (load rule)"]
 
 
 def test_low_reason():
