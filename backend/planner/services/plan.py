@@ -220,6 +220,7 @@ def build_plan(req: PlanRequest) -> dict:
             "weight_lb": req.weight_lb, "interval_mi": req.interval_mi, "hos": req.hos,
         },
         "departure_utc": _iso(dep_epoch),
+        "departure_local_iso": req.departure_local.strftime("%Y-%m-%dT%H:%M"),
         "origin_tz": origin_tz,
         **_local(dep_epoch, origin_tz, "departure"),
         "recommended_route_id": best_id,

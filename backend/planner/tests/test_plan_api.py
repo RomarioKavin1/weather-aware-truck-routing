@@ -70,7 +70,8 @@ def _post(body):
 
 
 def test_plan_end_to_end(mocked):
-    resp = _post(_payload())
+    body = _payload()
+    resp = _post(body)
     assert resp.status_code == 200, resp.content
     d = resp.json()
     assert len(d["routes"]) == 3
@@ -88,6 +89,8 @@ def test_plan_end_to_end(mocked):
     # ETAs increase along the route.
     hours = [c["hours_from_departure"] for c in route["checkpoints"]]
     assert hours == sorted(hours) and hours[0] == 0
+
+    assert d["departure_local_iso"] == body["departure_local"]
 
     hm = d["heatmap"]
     assert hm["hours"] == 48

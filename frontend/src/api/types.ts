@@ -73,6 +73,7 @@ export interface HeatCell {
 export interface Plan {
   request: { origin: Place; destination: Place; weight_lb: number; interval_mi: number; hos: boolean }
   departure_utc: string
+  departure_local_iso: string // "YYYY-MM-DDTHH:mm", origin wall clock
   departure_local: string
   departure_tz: string
   origin_tz: string

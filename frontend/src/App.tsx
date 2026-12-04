@@ -16,6 +16,7 @@ import { PlanForm } from './components/PlanForm'
 import { RouteCard } from './components/RouteCard'
 import { RouteDetail } from './components/RouteDetail'
 import { TimelineControls } from './components/TimelineControls'
+import { EMPTY_FORM, exampleForm, requestFromForm, type TripForm } from './lib/tripForm'
 import type { MapController } from './map/MapController'
 
 const PANEL_WIDTH = 420
@@ -39,6 +40,7 @@ function recommendationTitle(plan: Plan): string {
 
 export default function App() {
   const [controller, setController] = useState<MapController | null>(null)
+  const [form, setForm] = useState<TripForm>(EMPTY_FORM)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [planVersion, setPlanVersion] = useState(0) // remounts the timeline for every new response
   const [loading, setLoading] = useState(false)
@@ -72,6 +74,12 @@ export default function App() {
     }
   }, [])
 
+  const runExample = () => {
+    const f = exampleForm(form)
+    setForm(f)
+    submit(requestFromForm(f))
+  }
+
   useEffect(() => { controller?.setPlan(plan) }, [controller, plan])
   useEffect(() => { if (selected) controller?.setSelected(selected) }, [controller, selected])
   useEffect(() => { controller?.setMetric(metric) }, [controller, metric])
@@ -98,7 +106,14 @@ export default function App() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
             Compare three truck routes by forecast weather at the time you reach each checkpoint.
           </Typography>
-          <PlanForm loading={loading} fieldErrors={fieldErrors} onSubmit={submit} />
+          <PlanForm
+            value={form}
+            onChange={setForm}
+            loading={loading}
+            fieldErrors={fieldErrors}
+            onSubmit={(f) => submit(requestFromForm(f))}
+            onExample={runExample}
+          />
         </Box>
 
         <Divider sx={{ display: { xs: 'none', md: 'block' } }} />
