@@ -10,7 +10,9 @@ interface Props {
 export function MapView({ onReady, onSelectRoute }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const selectRef = useRef(onSelectRoute)
-  selectRef.current = onSelectRoute
+  useEffect(() => {
+    selectRef.current = onSelectRoute
+  }, [onSelectRoute])
 
   useEffect(() => {
     const c = new MapController(ref.current!, { onSelectRoute: (id) => selectRef.current(id) })

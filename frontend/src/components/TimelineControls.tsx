@@ -30,7 +30,8 @@ const MARKS = [0, 12, 24, 36, 48].map((v) => ({ value: v, label: `${v}h` }))
 /**
  * 0–48 h forecast scrubber. The time value lives here and is pushed straight
  * to the map controller, so scrubbing and playback never re-render the rest of
- * the app.
+ * the app. The parent remounts this component (via `key`) for each new plan,
+ * which resets it to departure.
  */
 export function TimelineControls({ plan, controller, metric, onMetric, heatVisible, onHeatVisible }: Props) {
   const max = plan.heatmap.hours
@@ -49,14 +50,6 @@ export function TimelineControls({ plan, controller, metric, onMetric, heatVisib
     setT(v)
     controller?.setTime(v)
   }
-
-  // Reset to departure whenever a new plan arrives.
-  useEffect(() => {
-    tRef.current = 0
-    setT(0)
-    setPlaying(false)
-    controller?.setTime(0)
-  }, [plan, controller])
 
   useEffect(() => {
     if (!playing) return

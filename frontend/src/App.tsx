@@ -154,6 +154,7 @@ export default function App() {
         {plan && <Legend metric={metric} heatVisible={heatVisible} />}
         {plan && (
           <TimelineControls
+            key={plan.departure_utc + plan.routes.map((r) => r.id + r.distance_mi).join()}
             plan={plan}
             controller={controller}
             metric={metric}

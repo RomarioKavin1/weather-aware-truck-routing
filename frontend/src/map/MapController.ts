@@ -230,6 +230,7 @@ export class MapController {
       return
     }
     this.selected = plan.recommended_route_id
+    this.time = 0
 
     // Heat cells: flat properties r0..r48 etc., missing values as -1.
     const features: GeoJSON.Feature[] = plan.heatmap.cells.map((c) => {
