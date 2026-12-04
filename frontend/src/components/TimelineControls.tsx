@@ -24,6 +24,10 @@ interface Props {
   onMetric: (m: HeatMetric) => void
   heatVisible: boolean
   onHeatVisible: (v: boolean) => void
+  /** Hours from departure to start at (e.g. from a shared link). */
+  initialTime: number
+  /** Called when the user settles on a time: slider released or playback paused. Never per frame. */
+  onTimeCommit: (t: number) => void
 }
 
 const HOURS_PER_SECOND = 4
@@ -33,13 +37,16 @@ const MARKS = [0, 12, 24, 36, 48].map((v) => ({ value: v, label: `${v}h` }))
  * 0–48 h forecast scrubber. The time value lives here and is pushed straight
  * to the map controller, so scrubbing and playback never re-render the rest of
  * the app. The parent remounts this component (via `key`) for each new plan,
- * which resets it to departure.
+ * which resets it to `initialTime` (the map controller gets the same time with
+ * the plan).
  */
-export function TimelineControls({ plan, route, controller, metric, onMetric, heatVisible, onHeatVisible }: Props) {
+export function TimelineControls({
+  plan, route, controller, metric, onMetric, heatVisible, onHeatVisible, initialTime, onTimeCommit,
+}: Props) {
   const max = plan.heatmap.hours
-  const [t, setT] = useState(0)
+  const [t, setT] = useState(initialTime)
   const [playing, setPlaying] = useState(false)
-  const tRef = useRef(0)
+  const tRef = useRef(initialTime)
 
   const fmt = useMemo(
     () => new Intl.DateTimeFormat('en-US', { timeZone: plan.origin_tz, weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }),
@@ -86,7 +93,10 @@ export function TimelineControls({ plan, route, controller, metric, onMetric, he
     >
       <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.75 }}>
         <Tooltip title={playing ? 'Pause' : 'Play forecast'}>
-          <IconButton size="small" color="primary" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
+          <IconButton size="small" color="primary" onClick={() => {
+              if (playing) onTimeCommit(tRef.current)
+              setPlaying(!playing)
+            }} aria-label={playing ? 'Pause' : 'Play'}>
             {playing ? <PauseRounded /> : <PlayArrowRounded />}
           </IconButton>
         </Tooltip>
@@ -127,6 +137,7 @@ export function TimelineControls({ plan, route, controller, metric, onMetric, he
             setPlaying(false)
             update(v as number)
           }}
+          onChangeCommitted={(_, v) => onTimeCommit(v as number)}
           valueLabelDisplay="off"
           aria-label="Hours from departure"
           sx={{ '& .MuiSlider-markLabel': { fontSize: 11, color: 'text.secondary' }, '& .MuiSlider-thumb': { transition: 'none' }, '& .MuiSlider-track': { transition: 'none' } }}

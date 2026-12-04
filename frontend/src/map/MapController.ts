@@ -220,7 +220,8 @@ export class MapController {
 
   // ---------- data ----------
 
-  async setPlan(plan: Plan | null) {
+  /** `time`: initial timeline hours (from a shared link), 0 = departure. */
+  async setPlan(plan: Plan | null, time = 0) {
     await this.ready
     this.plan = plan
     this.popup.remove()
@@ -230,8 +231,10 @@ export class MapController {
       this.renderBadges()
       return
     }
-    this.selected = plan.recommended_route_id
-    this.time = 0
+    // Keep the selection if the new plan has that route: App applies any change
+    // through setSelected, which skips an id that is already selected.
+    if (!plan.routes.some((r) => r.id === this.selected)) this.selected = plan.recommended_route_id
+    this.time = time
 
     // Heat cells: flat properties r0..r48 etc., missing values as -1.
     const features: GeoJSON.Feature[] = plan.heatmap.cells.map((c) => {

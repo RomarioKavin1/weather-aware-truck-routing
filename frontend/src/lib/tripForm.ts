@@ -36,10 +36,15 @@ export function requestFromForm(form: TripForm): PlanRequest {
   }
 }
 
-export function formFromRequest(req: PlanRequest): TripForm {
+/** The form for a request; fields a partial request (e.g. from a link) lacks keep their defaults. */
+export function formFromRequest(req: Partial<PlanRequest>): TripForm {
   return {
-    origin: req.origin, destination: req.destination, departure: req.departure_local ?? '',
-    weight: String(req.weight_lb), interval: req.interval_mi, hos: req.hos,
+    origin: req.origin ?? EMPTY_FORM.origin,
+    destination: req.destination ?? EMPTY_FORM.destination,
+    departure: req.departure_local ?? '',
+    weight: req.weight_lb !== undefined ? String(req.weight_lb) : EMPTY_FORM.weight,
+    interval: req.interval_mi ?? EMPTY_FORM.interval,
+    hos: req.hos ?? EMPTY_FORM.hos,
   }
 }
 

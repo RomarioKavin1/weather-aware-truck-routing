@@ -1,11 +1,16 @@
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
+import LinkRounded from '@mui/icons-material/LinkRounded'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Divider from '@mui/material/Divider'
+import IconButton from '@mui/material/IconButton'
 import LinearProgress from '@mui/material/LinearProgress'
 import Paper from '@mui/material/Paper'
 import Skeleton from '@mui/material/Skeleton'
+import Snackbar from '@mui/material/Snackbar'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, fetchPlan } from './api/client'
@@ -17,7 +22,8 @@ import { PlanForm } from './components/PlanForm'
 import { RouteCard } from './components/RouteCard'
 import { RouteDetail } from './components/RouteDetail'
 import { TimelineControls } from './components/TimelineControls'
-import { EMPTY_FORM, exampleForm, formFromRequest, requestFromForm, requestFromPlan, type TripForm } from './lib/tripForm'
+import { buildTripLink, isCompleteTrip, parseTripLink, type LinkView } from './lib/shareLink'
+import { exampleForm, formFromRequest, requestFromForm, requestFromPlan, type TripForm } from './lib/tripForm'
 import type { MapController } from './map/MapController'
 
 const PANEL_WIDTH = 420
@@ -39,41 +45,72 @@ function recommendationTitle(plan: Plan): string {
   return `Take Route ${plan.recommended_route_id}`
 }
 
+// Read once at startup: a shared link fills the form and, if complete, plans the trip.
+const LINK = parseTripLink(window.location.search)
+const PAST_LINK_NOTICE = "This link's departure time has passed, so the trip was planned to leave now."
+
+interface RunOptions {
+  view?: LinkView     // selected route, layer and timeline hour to restore
+  fromLink?: boolean  // a past departure falls back to "leave now"
+  notice?: string
+}
+
 export default function App() {
   const [controller, setController] = useState<MapController | null>(null)
-  const [form, setForm] = useState<TripForm>(EMPTY_FORM)
+  const [form, setForm] = useState<TripForm>(() => formFromRequest(LINK.trip))
   const [plan, setPlan] = useState<Plan | null>(null)
   const [planVersion, setPlanVersion] = useState(0) // remounts the timeline for every new response
+  const [initialTime, setInitialTime] = useState(0) // timeline hours the new plan opens at
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<string | null>(null)
   const [metric, setMetric] = useState<HeatMetric>('risk')
   const [heatVisible, setHeatVisible] = useState(true)
+  const [copyState, setCopyState] = useState<'copied' | 'manual' | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const timeRef = useRef(0) // timeline hours last settled on; kept out of React state for playback performance
+  const autoRunRef = useRef(false)
 
-  const submit = useCallback(async (req: PlanRequest) => {
+  const submit = useCallback(async function run(req: PlanRequest, opts: RunOptions = {}): Promise<void> {
     abortRef.current?.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setLoading(true)
     setError(null)
+    setNotice(opts.notice ?? null)
     setFieldErrors({})
     try {
       const p = await fetchPlan(req, ctrl.signal)
+      const view = opts.view ?? {}
+      timeRef.current = view.t ?? 0
       setPlan(p)
       setPlanVersion((v) => v + 1)
-      setSelected(p.recommended_route_id)
+      setInitialTime(timeRef.current)
+      setSelected(view.r && p.routes.some((r) => r.id === view.r) ? view.r : p.recommended_route_id)
+      if (view.m) setMetric(view.m)
     } catch (e) {
       if (ctrl.signal.aborted) return
+      if (opts.fromLink && e instanceof ApiError && /in the past/.test(e.fieldErrors.departure_local ?? '')) {
+        setForm((f) => ({ ...f, departure: '' }))
+        return run({ ...req, departure_local: null }, { view: opts.view, notice: PAST_LINK_NOTICE })
+      }
       if (e instanceof ApiError) {
         setError(e.message)
         setFieldErrors(e.fieldErrors)
       } else setError('Could not reach the server. Check your connection and retry.')
     } finally {
-      if (!ctrl.signal.aborted) setLoading(false)
+      if (!ctrl.signal.aborted && abortRef.current === ctrl) setLoading(false)
     }
   }, [])
+
+  // Plan a complete shared link once on load (the ref survives StrictMode's double effect).
+  useEffect(() => {
+    if (autoRunRef.current || !isCompleteTrip(LINK.trip)) return
+    autoRunRef.current = true
+    submit(requestFromForm(formFromRequest(LINK.trip)), { view: LINK.view, fromLink: true })
+  }, [submit])
 
   const runExample = () => {
     const f = exampleForm(form)
@@ -89,7 +126,28 @@ export default function App() {
     submit(req)
   }
 
-  useEffect(() => { controller?.setPlan(plan) }, [controller, plan])
+  // Keep the address bar a link to what is on screen (replaceState: no history entry per change).
+  const writeLink = useCallback(() => {
+    if (!plan) return
+    const link = buildTripLink(requestFromPlan(plan), { r: selected ?? undefined, m: metric, t: timeRef.current })
+    window.history.replaceState(null, '', link)
+  }, [plan, selected, metric])
+  useEffect(writeLink, [writeLink])
+  const commitTime = (t: number) => {
+    timeRef.current = t
+    writeLink()
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setCopyState('copied')
+    } catch {
+      setCopyState('manual') // clipboard blocked (e.g. insecure context): show the link to copy by hand
+    }
+  }
+
+  useEffect(() => { controller?.setPlan(plan, initialTime) }, [controller, plan, initialTime])
   useEffect(() => { if (selected) controller?.setSelected(selected) }, [controller, selected])
   useEffect(() => { controller?.setMetric(metric) }, [controller, metric])
   useEffect(() => { controller?.setHeatVisible(heatVisible) }, [controller, heatVisible])
@@ -129,6 +187,7 @@ export default function App() {
 
         <Box sx={{ px: 2.5, py: 2, order: { xs: 3, md: 0 } }} aria-live="polite">
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {notice && <Alert severity="info" sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice}</Alert>}
 
           {loading && !plan && (
             <Stack spacing={1.5}>
@@ -170,9 +229,16 @@ export default function App() {
                 />
               )}
 
-              <Typography variant="overline" color="text.secondary">
-                Routes · departing {plan.departure_local} {plan.departure_tz}
-              </Typography>
+              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography variant="overline" color="text.secondary">
+                  Routes · departing {plan.departure_local} {plan.departure_tz}
+                </Typography>
+                <Tooltip title="Copy a link to this plan">
+                  <IconButton size="small" onClick={copyLink} aria-label="Copy link to this plan" sx={{ mr: -0.75 }}>
+                    <LinkRounded fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
               <Stack spacing={1.25} sx={{ mt: 0.5 }}>
                 {plan.routes.map((r) => (
                   <RouteCard
@@ -227,6 +293,8 @@ export default function App() {
             onMetric={setMetric}
             heatVisible={heatVisible}
             onHeatVisible={setHeatVisible}
+            initialTime={initialTime}
+            onTimeCommit={commitTime}
           />
         )}
         {!plan && !loading && (
@@ -235,6 +303,25 @@ export default function App() {
           </Paper>
         )}
       </Box>
+
+      <Snackbar
+        open={copyState === 'copied'}
+        autoHideDuration={2500}
+        onClose={() => setCopyState(null)}
+        message="Link copied"
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      />
+      <Snackbar open={copyState === 'manual'} onClose={() => setCopyState(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+        <Alert severity="info" onClose={() => setCopyState(null)} sx={{ width: 380, '& .MuiAlert-message': { flex: 1 } }}>
+          <Typography variant="body2" sx={{ mb: 1 }}>Copy this link to share the plan:</Typography>
+          <TextField
+            value={window.location.href}
+            autoFocus
+            slotProps={{ htmlInput: { readOnly: true, 'aria-label': 'Link to this plan' } }}
+            onFocus={(e) => e.target.select()}
+          />
+        </Alert>
+      </Snackbar>
     </Box>
   )
 }
