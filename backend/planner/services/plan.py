@@ -1,0 +1,242 @@
+"""The plan pipeline: routes → checkpoints + ETAs → weather → risk → ranking → heatmap."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from zoneinfo import ZoneInfo
+
+from timezonefinder import TimezoneFinder
+
+from ..domain import eta, geo, sampling
+from ..domain.recommend import explain, rank, score_route
+from ..domain.risk import Level, assess, level_only
+from ..domain.weather_lookup import HOUR, conditions_at
+from . import alternatives, heatmap, weather
+
+ROUTE_IDS = "ABC"
+LOCATION_BUDGET = 450          # Open-Meteo locations per plan
+HEATMAP_MAX_CELLS = 260
+CHECKPOINT_SNAP_DEG = (0.1, 0.15, 0.2, 0.3, 0.5)
+FORECAST_HORIZON_S = 15 * 24 * HOUR  # stay inside Open-Meteo's 16-day horizon
+TRACK_STEP_MI = 2.0
+
+
+@dataclass
+class PlanRequest:
+    origin: geo.LatLon
+    origin_label: str
+    destination: geo.LatLon
+    destination_label: str
+    departure_local: datetime  # naive, origin-local wall clock
+    weight_lb: float
+    interval_mi: int
+    hos: bool
+
+
+@lru_cache(maxsize=1)
+def _tzf() -> TimezoneFinder:
+    return TimezoneFinder()
+
+
+def tz_at(point: geo.LatLon) -> str:
+    return _tzf().timezone_at(lat=point[0], lng=point[1]) or "UTC"
+
+
+def _snap(p: geo.LatLon, size: float) -> geo.LatLon:
+    return (round(round(p[0] / size) * size, 4), round(round(p[1] / size) * size, 4))
+
+
+def _iso(epoch: float) -> str:
+    return datetime.fromtimestamp(round(epoch), tz=timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _local(epoch: float, tz: str, prefix: str) -> dict:
+    dt = datetime.fromtimestamp(epoch, tz=ZoneInfo(tz))
+    return {f"{prefix}_local": dt.strftime("%a %d %b %H:%M"), f"{prefix}_tz": dt.strftime("%Z")}
+
+
+def _r(v, nd=2):
+    return None if v is None else round(v, nd)
+
+
+def build_plan(req: PlanRequest) -> dict:
+    origin_tz = tz_at(req.origin)
+    departure = req.departure_local.replace(tzinfo=ZoneInfo(origin_tz))
+    dep_epoch = departure.timestamp()
+
+    # 1. Routes (provider alternatives + generated via-point detours).
+    candidates, warnings = alternatives.get_routes(req.origin, req.destination, req.weight_lb)
+
+    # 2. Checkpoints and ETAs for each route.
+    routes = []
+    for rid, cand in zip(ROUTE_IDS, candidates):
+        r = cand.route
+        miles = sampling.checkpoint_miles(r.distance_mi, req.interval_mi)
+        cps = []
+        for m in miles:
+            drive = r.profile.drive_seconds_at(m)
+            cps.append({
+                "mile": m,
+                "point": geo.point_at_mile(r.coords, r.cum_mi, m),
+                "epoch": dep_epoch + eta.elapsed_seconds(drive, req.hos),
+            })
+        total_elapsed = eta.elapsed_seconds(r.drive_s, req.hos)
+        routes.append({"id": rid, "cand": cand, "miles": miles, "cps": cps,
+                       "elapsed_s": total_elapsed, "arrival": dep_epoch + total_elapsed})
+
+    # 3. Weather locations within budget: heatmap corridor + snapped checkpoints.
+    hm_cells, cell_deg = heatmap.corridor_cells([r["cand"].route.coords for r in routes], HEATMAP_MAX_CELLS)
+    snap_deg = CHECKPOINT_SNAP_DEG[-1]
+    for snap_deg in CHECKPOINT_SNAP_DEG:
+        cp_cells = {_snap(cp["point"], snap_deg) for r in routes for cp in r["cps"]}
+        if len(cp_cells) + len(hm_cells) <= LOCATION_BUDGET:
+            break
+    if snap_deg > CHECKPOINT_SNAP_DEG[0]:
+        warnings.append(f"Long trip: checkpoint weather is read from a {snap_deg}° grid to stay within "
+                        f"the weather API quota.")
+
+    start = int(dep_epoch // HOUR) * HOUR - HOUR
+    latest = max(r["arrival"] for r in routes)
+    end = int(math.ceil(max(latest, dep_epoch + heatmap.HOURS * HOUR) / HOUR)) * HOUR + HOUR
+    end = min(end, int(datetime.now(timezone.utc).timestamp() // HOUR) * HOUR + FORECAST_HORIZON_S)
+    series = weather.fetch(sorted(cp_cells | set(hm_cells)), start, end)
+
+    # 4. Risk at each checkpoint, segment levels, scores.
+    scores = []
+    unknown_count = 0
+    for r in routes:
+        levels: list[Level | None] = []
+        for cp in r["cps"]:
+            cond = conditions_at(series[_snap(cp["point"], snap_deg)], cp["epoch"])
+            if cond is None:
+                cp["cond"], cp["assessment"] = None, None
+                levels.append(None)
+                unknown_count += 1
+            else:
+                cp["cond"] = cond
+                cp["assessment"] = assess(cond.wind_mph, cond.rain_in_hr, cond.snow_in_hr, req.weight_lb)
+                levels.append(cp["assessment"].level)
+        seg_levels = []
+        r["segments"] = []
+        for seg in sampling.segments(r["miles"]):
+            ends = [lv for lv in (levels[seg.start_index], levels[seg.start_index + 1]) if lv is not None]
+            lv = max(ends) if ends else None
+            seg_levels.append((seg.length_mi, lv))
+            r["segments"].append({"from_mile": round(seg.from_mile, 2), "to_mile": round(seg.to_mile, 2),
+                                  "level": lv.name if lv is not None else "UNKNOWN"})
+        score = score_route(r["id"], r["cand"].route.drive_s, seg_levels)
+        r["score"] = score
+        scores.append(score)
+    if unknown_count:
+        warnings.append(f"{unknown_count} checkpoint(s) fall outside the available forecast and are "
+                        f"shown as Unknown (not counted as Low).")
+
+    # 5. Rank and explain.
+    ranked = rank(scores)
+    rank_of = {s.route_id: i + 1 for i, s in enumerate(ranked)}
+    names = {r["id"]: f"Route {r['id']}" for r in routes}
+    best_id = ranked[0].route_id
+
+    # 6. Heatmap values: hours 0..48 from departure.
+    hm = []
+    for cell in hm_cells:
+        s = series.get(cell)
+        rr, ww, pp, ss = [], [], [], []
+        for h in range(heatmap.HOURS + 1):
+            c = conditions_at(s, dep_epoch + h * HOUR) if s else None
+            if c is None:
+                rr.append(-1); ww.append(None); pp.append(None); ss.append(None)
+            else:
+                rr.append(int(level_only(c.wind_mph, c.rain_in_hr, c.snow_in_hr, req.weight_lb)))
+                ww.append(round(c.wind_mph, 1)); pp.append(round(c.rain_in_hr, 3)); ss.append(round(c.snow_in_hr, 3))
+        hm.append({"lat": cell[0], "lon": cell[1], "r": rr, "w": ww, "p": pp, "s": ss})
+
+    # 7. Response.
+    out_routes = []
+    fastest = min(r["cand"].route.drive_s for r in routes)
+    for r in routes:
+        raw = r["cand"].route
+        score = r["score"]
+        tags = []
+        if raw.drive_s == fastest:
+            tags.append("Fastest")
+        if r["cand"].source == "generated":
+            tags.append("Generated alternative")
+        track = []
+        for m in [i * TRACK_STEP_MI for i in range(int(raw.distance_mi // TRACK_STEP_MI) + 1)] + [raw.distance_mi]:
+            lat, lon = geo.point_at_mile(raw.coords, raw.cum_mi, m)
+            track.append([round(lon, 5), round(lat, 5),
+                          round(eta.elapsed_seconds(raw.profile.drive_seconds_at(m), req.hos))])
+        checkpoints = []
+        for cp in r["cps"]:
+            tz = tz_at(cp["point"])
+            c, a = cp["cond"], cp["assessment"]
+            checkpoints.append({
+                "mile": round(cp["mile"], 1),
+                "lat": round(cp["point"][0], 5), "lon": round(cp["point"][1], 5),
+                "eta_utc": _iso(cp["epoch"]),
+                "hours_from_departure": round((cp["epoch"] - dep_epoch) / HOUR, 2),
+                **_local(cp["epoch"], tz, "eta"),
+                "wind_mph": _r(c and c.wind_mph, 1), "gust_mph": _r(c and c.gust_mph, 1),
+                "rain_in_hr": _r(c and c.rain_in_hr, 3), "snow_in_hr": _r(c and c.snow_in_hr, 3),
+                "level": a.level.name if a else "UNKNOWN",
+                "reasons": a.reasons if a else ["No forecast available for this time"],
+            })
+        out_routes.append({
+            "id": r["id"],
+            "name": names[r["id"]],
+            "source": r["cand"].source,
+            "tags": tags,
+            "geometry": [[round(lon, 5), round(lat, 5)] for lat, lon in geo.simplify(raw.coords)],
+            "distance_mi": round(raw.distance_mi, 1),
+            "drive_s": round(raw.drive_s),
+            "elapsed_s": round(r["elapsed_s"]),
+            "arrival_utc": _iso(r["arrival"]),
+            **_local(r["arrival"], tz_at(req.destination), "arrival"),
+            "summary": {
+                "miles_by_level": {k: round(v, 1) for k, v in score.miles_by_level.items()},
+                "avg_risk": round(score.avg_risk, 2),
+                "max_level": max((s["level"] for s in r["segments"] if s["level"] != "UNKNOWN"),
+                                 key=lambda n: Level[n], default="UNKNOWN"),
+            },
+            "rank": rank_of[r["id"]],
+            "recommended": r["id"] == best_id,
+            "checkpoints": checkpoints,
+            "segments": r["segments"],
+            "track": track,
+        })
+    out_routes.sort(key=lambda x: x["rank"])
+
+    return {
+        "request": {
+            "origin": {"lat": req.origin[0], "lon": req.origin[1], "label": req.origin_label},
+            "destination": {"lat": req.destination[0], "lon": req.destination[1], "label": req.destination_label},
+            "weight_lb": req.weight_lb, "interval_mi": req.interval_mi, "hos": req.hos,
+        },
+        "departure_utc": _iso(dep_epoch),
+        "origin_tz": origin_tz,
+        **_local(dep_epoch, origin_tz, "departure"),
+        "recommended_route_id": best_id,
+        "all_no_travel": ranked[0].no_travel_mi > 0,
+        "explanation": explain(ranked, names),
+        "routes": out_routes,
+        "heatmap": {"start_utc": _iso(dep_epoch), "hours": heatmap.HOURS, "cell_deg": cell_deg, "cells": hm},
+        "warnings": warnings,
+        "meta": {"weather_locations": len(cp_cells | set(hm_cells)),
+                 "sources": {"routing": "Valhalla (truck costing)", "weather": "Open-Meteo",
+                             "geocoding": "Photon / OpenStreetMap"}},
+    }
+
+
+def validate_departure(departure_local: datetime, origin: geo.LatLon) -> str | None:
+    tz = ZoneInfo(tz_at(origin))
+    dep = departure_local.replace(tzinfo=tz)
+    now = datetime.now(tz)
+    if dep < now - timedelta(minutes=15):
+        return "Departure time is in the past."
+    if dep > now + timedelta(days=10):
+        return "Departure must be within the next 10 days (weather forecast horizon)."
+    return None
