@@ -7,9 +7,10 @@ western half of the trip has 40 mph wind.
 
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 
 import pytest
 import responses
@@ -21,23 +22,31 @@ VALHALLA = re.compile(r"https://valhalla1\.openstreetmap\.de/route")
 OPEN_METEO = re.compile(r"https://api\.open-meteo\.com/v1/forecast.*")
 
 
-def _weather_callback(request):
-    q = parse_qs(urlparse(request.url).query)
-    lats = [float(x) for x in q["latitude"][0].split(",")]
-    lons = [float(x) for x in q["longitude"][0].split(",")]
-    start = datetime.fromisoformat(q["start_hour"][0])
-    end = datetime.fromisoformat(q["end_hour"][0])
-    n = int((end - start).total_seconds() // 3600) + 1
-    items = []
-    for lat, lon in zip(lats, lons):
-        windy = lon < -98  # west of central Nebraska
-        items.append({"latitude": lat, "longitude": lon, "hourly": {
-            "time": [], "wind_speed_10m": [40.0 if windy else 10.0] * n,
-            "wind_gusts_10m": [55.0 if windy else 15.0] * n,
-            "rain": [0.0] * n, "showers": [0.0] * n, "snowfall": [0.0] * n,
-        }})
-    body = items if len(items) > 1 else items[0]
-    return 200, {}, json.dumps(body)
+def _make_weather(rain_at=lambda stamp_epoch: 0.0, windy_west=True):
+    """Open-Meteo stand-in. `rain_at(epoch)` gives the rain (in/hr) for the hourly
+    value stamped at `epoch`, i.e. the hour ending then."""
+    def callback(request):
+        q = parse_qs(urlparse(request.url).query)
+        lats = [float(x) for x in q["latitude"][0].split(",")]
+        lons = [float(x) for x in q["longitude"][0].split(",")]
+        start = datetime.fromisoformat(q["start_hour"][0]).replace(tzinfo=timezone.utc)
+        end = datetime.fromisoformat(q["end_hour"][0]).replace(tzinfo=timezone.utc)
+        n = int((end - start).total_seconds() // 3600) + 1
+        rain = [rain_at(start.timestamp() + i * 3600) for i in range(n)]
+        items = []
+        for lat, lon in zip(lats, lons):
+            windy = windy_west and lon < -98  # west of central Nebraska
+            items.append({"latitude": lat, "longitude": lon, "hourly": {
+                "time": [], "wind_speed_10m": [40.0 if windy else 10.0] * n,
+                "wind_gusts_10m": [55.0 if windy else 15.0] * n,
+                "rain": rain, "showers": [0.0] * n, "snowfall": [0.0] * n,
+            }})
+        body = items if len(items) > 1 else items[0]
+        return 200, {}, json.dumps(body)
+    return callback
+
+
+_weather_callback = _make_weather()
 
 
 @pytest.fixture(autouse=True)
@@ -45,12 +54,17 @@ def _clear_cache():
     cache.clear()
 
 
+def _mock(weather_callback):
+    rsps = responses.RequestsMock(assert_all_requests_are_fired=False)
+    rsps.add(responses.POST, VALHALLA, body=(FIXTURES / "valhalla_chicago_denver.json").read_text(),
+             content_type="application/json")
+    rsps.add_callback(responses.GET, OPEN_METEO, callback=weather_callback)
+    return rsps
+
+
 @pytest.fixture
 def mocked():
-    with responses.RequestsMock(assert_all_requests_are_fired=False) as rsps:
-        rsps.add(responses.POST, VALHALLA, body=(FIXTURES / "valhalla_chicago_denver.json").read_text(),
-                 content_type="application/json")
-        rsps.add_callback(responses.GET, OPEN_METEO, callback=_weather_callback)
+    with _mock(_weather_callback) as rsps:
         yield rsps
 
 
@@ -128,3 +142,47 @@ def test_validation(override, field):
     resp = _post(_payload(**override))
     assert resp.status_code == 400
     assert field in resp.json()
+
+
+# ---------- departure advice ----------
+
+NO_TRAVEL_RAIN = 1.5  # in/hr, above the 1.00 No Travel threshold
+
+
+def _dep_epoch(body) -> float:
+    return datetime.fromisoformat(body["departure_local"]).replace(tzinfo=ZoneInfo("America/Chicago")).timestamp()
+
+
+def test_advice_suggests_waiting_out_the_rain():
+    body = _payload()
+    dep = _dep_epoch(body)
+    # Heavy rain everywhere for the first 3 hours after the requested departure.
+    with _mock(_make_weather(lambda t: NO_TRAVEL_RAIN if dep < t <= dep + 3 * 3600 else 0.0)):
+        d = _post(body).json()
+    assert d["all_no_travel"]
+    advice = d["departure_advice"]
+    assert len(advice["by_hour"]) == 25
+    assert advice["by_hour"][0]["no_travel_mi"] > 0
+    s = advice["suggested"]
+    # Leaving at +3 h, the truck is at the origin as the rain ends. Earlier, it drives into it.
+    assert s["delay_h"] == 3
+    assert advice["by_hour"][3]["no_travel_mi"] == 0 and s["miles_by_level"]["NO_TRAVEL"] == 0
+    assert all(h["no_travel_mi"] > 0 for h in advice["by_hour"][:3])
+    assert "avoids" in s["reason"] and "No Travel" in s["reason"]
+    later = datetime.fromisoformat(body["departure_local"]) + timedelta(hours=3)
+    assert s["departure_local_iso"] == later.strftime("%Y-%m-%dT%H:%M")
+
+
+def test_no_advice_in_calm_weather():
+    with _mock(_make_weather(windy_west=False)):
+        d = _post(_payload()).json()
+    assert d["departure_advice"] is None
+
+
+def test_no_suggestion_when_rain_never_stops():
+    with _mock(_make_weather(lambda t: NO_TRAVEL_RAIN)):
+        d = _post(_payload()).json()
+    advice = d["departure_advice"]
+    assert advice["suggested"] is None
+    assert len(advice["by_hour"]) == 25
+    assert all(h["worst_level"] == "NO_TRAVEL" for h in advice["by_hour"])

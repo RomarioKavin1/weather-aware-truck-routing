@@ -11,9 +11,10 @@ from zoneinfo import ZoneInfo
 from timezonefinder import TimezoneFinder
 
 from ..domain import eta, geo, sampling
-from ..domain.recommend import explain, rank, score_route
-from ..domain.risk import Level, assess, level_only
-from ..domain.weather_lookup import HOUR, conditions_at
+from ..domain.departure import departure_reason, pick_departure
+from ..domain.recommend import RouteScore, explain, rank, score_route
+from ..domain.risk import Assessment, Level, assess, level_only
+from ..domain.weather_lookup import HOUR, Conditions, HourlySeries, conditions_at
 from . import alternatives, heatmap, weather
 
 ROUTE_IDS = "ABC"
@@ -23,6 +24,7 @@ CHECKPOINT_SNAP_DEG = (0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5)
 FORECAST_HORIZON_S = 15 * 24 * HOUR  # stay inside Open-Meteo's 16-day horizon
 TRACK_STEP_MI = 2.0
 MAX_DEPARTURE_DAYS = 7
+ADVICE_HOURS = 24              # later departures considered for the suggestion
 DAY = 24 * HOUR
 
 
@@ -64,6 +66,42 @@ def _r(v, nd=2):
     return None if v is None else round(v, nd)
 
 
+@dataclass
+class RouteAssessment:
+    score: RouteScore
+    checkpoints: list[tuple[Conditions | None, Assessment | None]]  # per checkpoint; None = no forecast
+    segments: list[dict]
+
+
+def assess_route(route: dict, offset_s: float, series: dict[geo.LatLon, HourlySeries],
+                 snap_deg: float, weight_lb: float) -> RouteAssessment:
+    """Risk along one route (as built in step 2 of `build_plan`) for a departure
+    `offset_s` seconds after the requested one. Routes don't depend on departure
+    time, so only the checkpoint times shift; elapsed times stay the same."""
+    checkpoints: list[tuple[Conditions | None, Assessment | None]] = []
+    levels: list[Level | None] = []
+    for cp in route["cps"]:
+        cond = conditions_at(series[_snap(cp["point"], snap_deg)], cp["epoch"] + offset_s)
+        a = None if cond is None else assess(cond.wind_mph, cond.rain_in_hr, cond.snow_in_hr, weight_lb)
+        checkpoints.append((cond, a))
+        levels.append(a.level if a else None)
+    seg_levels = []
+    segments = []
+    for seg in sampling.segments(route["miles"]):
+        ends = [lv for lv in (levels[seg.start_index], levels[seg.start_index + 1]) if lv is not None]
+        lv = max(ends) if ends else None
+        seg_levels.append((seg.length_mi, lv))
+        segments.append({"from_mile": round(seg.from_mile, 2), "to_mile": round(seg.to_mile, 2),
+                         "level": lv.name if lv is not None else "UNKNOWN"})
+    return RouteAssessment(score_route(route["id"], route["elapsed_s"], seg_levels), checkpoints, segments)
+
+
+def score_at(routes: list[dict], offset_s: float, series: dict[geo.LatLon, HourlySeries],
+             snap_deg: float, weight_lb: float) -> list[RouteScore]:
+    """Scores of every route for a departure `offset_s` seconds after the requested one."""
+    return [assess_route(r, offset_s, series, snap_deg, weight_lb).score for r in routes]
+
+
 def build_plan(req: PlanRequest) -> dict:
     origin_tz = tz_at(req.origin)
     departure = req.departure_local.replace(tzinfo=ZoneInfo(origin_tz))
@@ -101,7 +139,9 @@ def build_plan(req: PlanRequest) -> dict:
                         f"the weather API quota.")
 
     # Fetch whole UTC days so plans with different departure times reuse the cache.
-    latest = max(max(r["arrival"] for r in routes), dep_epoch + heatmap.HOURS * HOUR) + HOUR
+    # The window also covers departures up to ADVICE_HOURS later (same locations,
+    # so no extra weather calls) for the departure-time suggestion.
+    latest = max(max(r["arrival"] for r in routes) + ADVICE_HOURS * HOUR, dep_epoch + heatmap.HOURS * HOUR) + HOUR
     start = int((dep_epoch - HOUR) // DAY) * DAY
     end = int(math.ceil(latest / DAY)) * DAY - HOUR
     end = min(end, int(datetime.now(timezone.utc).timestamp() // DAY) * DAY + FORECAST_HORIZON_S - HOUR)
@@ -111,28 +151,13 @@ def build_plan(req: PlanRequest) -> dict:
     scores = []
     unknown_count = 0
     for r in routes:
-        levels: list[Level | None] = []
-        for cp in r["cps"]:
-            cond = conditions_at(series[_snap(cp["point"], snap_deg)], cp["epoch"])
-            if cond is None:
-                cp["cond"], cp["assessment"] = None, None
-                levels.append(None)
-                unknown_count += 1
-            else:
-                cp["cond"] = cond
-                cp["assessment"] = assess(cond.wind_mph, cond.rain_in_hr, cond.snow_in_hr, req.weight_lb)
-                levels.append(cp["assessment"].level)
-        seg_levels = []
-        r["segments"] = []
-        for seg in sampling.segments(r["miles"]):
-            ends = [lv for lv in (levels[seg.start_index], levels[seg.start_index + 1]) if lv is not None]
-            lv = max(ends) if ends else None
-            seg_levels.append((seg.length_mi, lv))
-            r["segments"].append({"from_mile": round(seg.from_mile, 2), "to_mile": round(seg.to_mile, 2),
-                                  "level": lv.name if lv is not None else "UNKNOWN"})
-        score = score_route(r["id"], r["elapsed_s"], seg_levels)
-        r["score"] = score
-        scores.append(score)
+        a = assess_route(r, 0, series, snap_deg, req.weight_lb)
+        for cp, (cond, assessment) in zip(r["cps"], a.checkpoints):
+            cp["cond"], cp["assessment"] = cond, assessment
+            unknown_count += cond is None
+        r["segments"] = a.segments
+        r["score"] = a.score
+        scores.append(a.score)
     if unknown_count:
         warnings.append(f"{unknown_count} checkpoint(s) fall outside the available forecast and are "
                         f"shown as Unknown (not counted as Low).")
@@ -142,6 +167,12 @@ def build_plan(req: PlanRequest) -> dict:
     rank_of = {s.route_id: i + 1 for i, s in enumerate(ranked)}
     names = {r["id"]: f"Route {r['id']}" for r in routes}
     best_id = ranked[0].route_id
+
+    # 5b. If the recommended route still carries risk, would leaving later be safer?
+    best = ranked[0]
+    advice = None
+    if best.no_travel_mi > 0 or best.severe_mi > 0 or best.high_mi > 0:
+        advice = _departure_advice(routes, dep_epoch, origin_tz, series, snap_deg, req.weight_lb, best, names)
 
     # 6. Heatmap values: hours 0..48 from departure.
     hm = []
@@ -226,6 +257,7 @@ def build_plan(req: PlanRequest) -> dict:
         "recommended_route_id": best_id,
         "all_no_travel": ranked[0].no_travel_mi > 0,
         "explanation": explain(ranked, names),
+        "departure_advice": advice,
         "routes": out_routes,
         "heatmap": {"start_utc": _iso(dep_epoch), "hours": heatmap.HOURS, "cell_deg": cell_deg, "cells": hm},
         "warnings": warnings,
@@ -233,6 +265,48 @@ def build_plan(req: PlanRequest) -> dict:
                  "sources": {"routing": "Valhalla (truck costing)", "weather": "Open-Meteo",
                              "geocoding": "Photon / OpenStreetMap"}},
     }
+
+
+def _worst_level(score: RouteScore) -> str:
+    known = [lv for lv in Level if score.miles_by_level[lv.name] > 0]
+    return max(known).name if known else "UNKNOWN"
+
+
+def _departure_advice(routes: list[dict], dep_epoch: float, origin_tz: str,
+                      series: dict[geo.LatLon, HourlySeries], snap_deg: float, weight_lb: float,
+                      base: RouteScore, names: dict[str, str]) -> dict:
+    """Re-score every route for departures 1..ADVICE_HOURS h later, using the
+    forecast already in memory, and suggest the earliest safest one."""
+    tz = ZoneInfo(origin_tz)
+    limit = datetime.now(timezone.utc).timestamp() + MAX_DEPARTURE_DAYS * DAY
+    by_hour, candidates = [], []
+    for h in range(ADVICE_HOURS + 1):
+        epoch = dep_epoch + h * HOUR
+        if epoch > limit:
+            break
+        best = base if h == 0 else rank(score_at(routes, h * HOUR, series, snap_deg, weight_lb))[0]
+        by_hour.append({"delay_h": h, "route_id": best.route_id, "worst_level": _worst_level(best),
+                        "no_travel_mi": best.no_travel_mi, "unknown_mi": best.unknown_mi,
+                        "severe_mi": best.severe_mi, "high_mi": best.high_mi})
+        # Skip the repeated hour when clocks fall back: its wall-clock time is ambiguous.
+        local = datetime.fromtimestamp(epoch, tz).replace(tzinfo=None)
+        if h > 0 and local.replace(tzinfo=tz).timestamp() == epoch:
+            candidates.append((h, best))
+
+    suggested = None
+    pick = pick_departure(base, candidates)
+    if pick:
+        h, best = pick
+        epoch = dep_epoch + h * HOUR
+        suggested = {
+            "delay_h": h,
+            "departure_local_iso": datetime.fromtimestamp(epoch, tz).strftime("%Y-%m-%dT%H:%M"),
+            **_local(epoch, origin_tz, "departure"),
+            "route_id": best.route_id,
+            "miles_by_level": {k: round(v, 1) for k, v in best.miles_by_level.items()},
+            "reason": departure_reason(h, best, base, names),
+        }
+    return {"suggested": suggested, "by_hour": by_hour}
 
 
 def departure_now(origin: geo.LatLon) -> datetime:

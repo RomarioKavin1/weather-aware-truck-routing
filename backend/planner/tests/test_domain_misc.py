@@ -1,7 +1,8 @@
 import pytest
 
 from planner.domain import eta, geo, sampling
-from planner.domain.recommend import explain, rank, score_route
+from planner.domain.departure import departure_reason, pick_departure
+from planner.domain.recommend import RouteScore, explain, rank, score_route
 from planner.domain.risk import Level
 from planner.domain.weather_lookup import HourlySeries, conditions_at
 
@@ -177,3 +178,45 @@ def test_retrace_ratio_flags_out_and_back_spur():
     with_spur = straight[:150] + spur + spur[::-1] + straight[150:]
     assert geo.retrace_ratio(straight) == 0
     assert geo.retrace_ratio(with_spur) > 0.2
+
+
+# ---------- departure suggestion ----------
+
+def _safety(rid="A", nt=0.0, sev=0.0, high=0.0, avg=0.0, unknown=0.0):
+    s = RouteScore(route_id=rid, duration_s=3600)
+    s.miles_by_level.update({"NO_TRAVEL": nt, "SEVERE": sev, "HIGH": high, "UNKNOWN": unknown})
+    s.avg_risk = avg
+    return s
+
+
+def test_pick_departure_none_when_nothing_is_safer():
+    base = _safety(sev=10)
+    assert pick_departure(base, [(1, _safety(sev=10)), (2, _safety(sev=12))]) is None
+
+
+def test_pick_departure_earliest_of_the_safest():
+    base = _safety(nt=50)
+    cands = [(1, _safety(nt=20)), (2, _safety(sev=5)), (3, _safety(high=5)), (4, _safety(high=5)), (5, _safety(high=9))]
+    assert pick_departure(base, cands)[0] == 3
+
+
+def test_pick_departure_ignores_small_avg_risk_gains():
+    base = _safety(high=10, avg=1.20)
+    assert pick_departure(base, [(1, _safety(high=10, avg=1.16))]) is None
+    assert pick_departure(base, [(1, _safety(high=10, avg=1.15))])[0] == 1
+    # Within the tolerance of the safest candidate counts as equally safe: the earlier one wins.
+    assert pick_departure(base, [(2, _safety(high=10, avg=1.10)), (6, _safety(high=10, avg=1.08))])[0] == 2
+
+
+def test_pick_departure_unknown_miles_count_against():
+    base = _safety(sev=5)
+    assert pick_departure(base, [(1, _safety(unknown=40))]) is None
+
+
+def test_departure_reason_wording():
+    names = {"A": "Route A", "B": "Route B"}
+    base = _safety("B", nt=50)
+    assert departure_reason(3, _safety("A"), base, names) == "Leaving 3 h later on Route A avoids 50 No Travel miles."
+    assert departure_reason(1, _safety("B", nt=20), base, names) == \
+        "Leaving 1 h later on Route B cuts No Travel miles from 50 to 20."
+    assert "average risk from 1.20 to 1.00" in departure_reason(2, _safety(avg=1.0), _safety(avg=1.2), names)
