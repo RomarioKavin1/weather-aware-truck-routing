@@ -52,3 +52,13 @@ export function formatDuration(seconds: number): string {
   const h = Math.floor(m / 60)
   return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`
 }
+
+/** Level colours for text: the same hues, adjusted per theme to stay readable (≥4.5:1). Defined in index.css. */
+export const LEVEL_INK: Record<LevelName, string> = {
+  LOW: 'var(--lvl-low)',
+  MODERATE: 'var(--lvl-moderate)',
+  HIGH: 'var(--lvl-high)',
+  SEVERE: 'var(--lvl-severe)',
+  NO_TRAVEL: 'var(--lvl-no-travel)',
+  UNKNOWN: 'var(--lvl-unknown)',
+}

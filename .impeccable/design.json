@@ -1,0 +1,780 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T09:43:15+00:00",
+  "title": "Design System: Weather-Aware Truck Routing",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Press Ink",
+        "canonical": "#0B0D0E",
+        "oklch": "oklch(15.7% 0.004 229)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242526",
+          "#404243",
+          "#5F6263",
+          "#808384",
+          "#A3A5A6",
+          "#C8C9CA",
+          "#EDEFEF"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Sheet Paper",
+        "canonical": "#FBFBFA",
+        "oklch": "oklch(98.8% 0.001 106)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424241",
+          "#616160",
+          "#828281",
+          "#A5A5A4",
+          "#C9C9C8",
+          "#EEEEEE"
+        ]
+      },
+      "bench": {
+        "role": "neutral",
+        "displayName": "Bench",
+        "canonical": "#F1F1EF",
+        "oklch": "oklch(95.8% 0.003 106)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252524",
+          "#424241",
+          "#616160",
+          "#828281",
+          "#A5A5A4",
+          "#C9C9C8",
+          "#EEEEEE"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Pencil Grey",
+        "canonical": "#5F6366",
+        "oklch": "oklch(49.7% 0.007 240)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232527",
+          "#404244",
+          "#5E6264",
+          "#7F8386",
+          "#A2A5A8",
+          "#C7C9CB",
+          "#EDEFF0"
+        ]
+      },
+      "ink-disabled": {
+        "role": "neutral",
+        "displayName": "Faint Grey",
+        "canonical": "#9A9EA1",
+        "oklch": "oklch(69.7% 0.006 240)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242527",
+          "#404244",
+          "#5E6264",
+          "#7F8385",
+          "#A2A5A8",
+          "#C7C9CB",
+          "#EDEFF0"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(11,13,14,0.08)"
+      },
+      "wash-hover": {
+        "role": "neutral",
+        "displayName": "Hover Wash",
+        "canonical": "rgba(11,13,14,0.04)"
+      },
+      "wash-selected": {
+        "role": "neutral",
+        "displayName": "Selected Wash",
+        "canonical": "rgba(11,13,14,0.06)"
+      },
+      "info-slate": {
+        "role": "tertiary",
+        "displayName": "Slate Info",
+        "canonical": "#3D5A80",
+        "oklch": "oklch(46.2% 0.071 256)",
+        "tonalRamp": [
+          "#040B16",
+          "#182638",
+          "#2F435E",
+          "#486386",
+          "#6884A9",
+          "#90A7C6",
+          "#B8CBE3",
+          "#E5F0FE"
+        ]
+      },
+      "ink-dark": {
+        "role": "primary",
+        "displayName": "Bone Ink (dark)",
+        "canonical": "#ECEDEE",
+        "oklch": "oklch(94.6% 0.002 248)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#414243",
+          "#606162",
+          "#818283",
+          "#A4A5A6",
+          "#C8C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "graphite-sheet": {
+        "role": "neutral",
+        "displayName": "Graphite Sheet (dark)",
+        "canonical": "#141618",
+        "oklch": "oklch(19.9% 0.005 248)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242526",
+          "#404244",
+          "#5F6164",
+          "#808385",
+          "#A3A5A7",
+          "#C8C9CB",
+          "#EDEEF0"
+        ]
+      },
+      "graphite-bench": {
+        "role": "neutral",
+        "displayName": "Graphite Bench (dark)",
+        "canonical": "#0B0C0D",
+        "oklch": "oklch(15.4% 0.003 248)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414243",
+          "#606162",
+          "#818284",
+          "#A4A5A6",
+          "#C8C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "ink-secondary-dark": {
+        "role": "neutral",
+        "displayName": "Pencil Grey (dark)",
+        "canonical": "#9A9FA4",
+        "oklch": "oklch(70.0% 0.009 248)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232527",
+          "#3F4245",
+          "#5E6266",
+          "#7E8387",
+          "#A2A5A9",
+          "#C6C9CC",
+          "#EDEFF1"
+        ]
+      },
+      "ink-disabled-dark": {
+        "role": "neutral",
+        "displayName": "Faint Grey (dark)",
+        "canonical": "#5E6367",
+        "oklch": "oklch(49.7% 0.009 242)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232527",
+          "#3F4245",
+          "#5D6265",
+          "#7E8387",
+          "#A2A6A9",
+          "#C6C9CC",
+          "#ECEFF0"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "rgba(236,237,238,0.09)"
+      },
+      "wash-hover-dark": {
+        "role": "neutral",
+        "displayName": "Hover Wash (dark)",
+        "canonical": "rgba(236,237,238,0.05)"
+      },
+      "wash-selected-dark": {
+        "role": "neutral",
+        "displayName": "Selected Wash (dark)",
+        "canonical": "rgba(236,237,238,0.08)"
+      },
+      "info-slate-dark": {
+        "role": "tertiary",
+        "displayName": "Slate Info (dark)",
+        "canonical": "#9DB4D3",
+        "oklch": "oklch(76.3% 0.051 256)",
+        "tonalRamp": [
+          "#060B13",
+          "#1C2633",
+          "#354356",
+          "#50637C",
+          "#70849F",
+          "#96A7BD",
+          "#BDCADC",
+          "#E6EFFC"
+        ]
+      },
+      "risk-low": {
+        "role": "data",
+        "displayName": "Low Sea Green",
+        "canonical": "#2E8B57",
+        "oklch": "oklch(56.9% 0.119 155)",
+        "tonalRamp": [
+          "#001004",
+          "#002E16",
+          "#0C4F2C",
+          "#1E7345",
+          "#459565",
+          "#78B68D",
+          "#A8D7B6",
+          "#D8F8E1"
+        ]
+      },
+      "risk-moderate": {
+        "role": "data",
+        "displayName": "Moderate Mustard",
+        "canonical": "#E0B000",
+        "oklch": "oklch(77.9% 0.159 89)",
+        "tonalRamp": [
+          "#130900",
+          "#2F2301",
+          "#523F01",
+          "#775E0F",
+          "#9F7E17",
+          "#C3A145",
+          "#E1C785",
+          "#FFEDC1"
+        ]
+      },
+      "risk-high": {
+        "role": "data",
+        "displayName": "High Traffic Orange",
+        "canonical": "#EF6C00",
+        "oklch": "oklch(68.0% 0.185 48)",
+        "tonalRamp": [
+          "#1D0200",
+          "#411600",
+          "#6A2E05",
+          "#974714",
+          "#C8601E",
+          "#E98954",
+          "#FCB794",
+          "#FFEADF"
+        ]
+      },
+      "risk-severe": {
+        "role": "data",
+        "displayName": "Severe Brick",
+        "canonical": "#C62828",
+        "oklch": "oklch(53.9% 0.194 27)",
+        "tonalRamp": [
+          "#220000",
+          "#4D0003",
+          "#7D0F12",
+          "#B02323",
+          "#D84C45",
+          "#F17F74",
+          "#FDB4AB",
+          "#FEE9E6"
+        ]
+      },
+      "risk-no-travel": {
+        "role": "data",
+        "displayName": "No Travel Violet",
+        "canonical": "#6A1B9A",
+        "oklch": "oklch(42.0% 0.190 308)",
+        "tonalRamp": [
+          "#140122",
+          "#330F4B",
+          "#572579",
+          "#7D3CAB",
+          "#9F60D1",
+          "#BD8CE8",
+          "#DCB7FF",
+          "#F4EAFE"
+        ]
+      },
+      "risk-unknown": {
+        "role": "data",
+        "displayName": "No Forecast Grey",
+        "canonical": "#9AA0A6",
+        "oklch": "oklch(70.3% 0.011 248)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4246",
+          "#5D6267",
+          "#7E8388",
+          "#A1A6AA",
+          "#C6C9CD",
+          "#ECEFF1"
+        ]
+      },
+      "risk-ink-low": {
+        "role": "data",
+        "displayName": "Low Risk Ink",
+        "canonical": "#1F6B45",
+        "oklch": "oklch(47.1% 0.096 157)",
+        "tonalRamp": [
+          "#001005",
+          "#082D1A",
+          "#1B4D33",
+          "#2F704D",
+          "#52926D",
+          "#80B394",
+          "#ADD4BC",
+          "#DBF6E5"
+        ]
+      },
+      "risk-ink-moderate": {
+        "role": "data",
+        "displayName": "Moderate Risk Ink",
+        "canonical": "#7A5E00",
+        "oklch": "oklch(49.6% 0.101 88)",
+        "tonalRamp": [
+          "#120A00",
+          "#302300",
+          "#523F05",
+          "#775E14",
+          "#997F3B",
+          "#B8A36E",
+          "#D8C8A0",
+          "#F9EED2"
+        ]
+      },
+      "risk-ink-high": {
+        "role": "data",
+        "displayName": "High Risk Ink",
+        "canonical": "#A84A00",
+        "oklch": "oklch(52.3% 0.142 48)",
+        "tonalRamp": [
+          "#1C0300",
+          "#3F1800",
+          "#6C2C00",
+          "#994509",
+          "#BF6735",
+          "#DA916A",
+          "#F5BA9C",
+          "#FEEAE0"
+        ]
+      },
+      "risk-ink-severe": {
+        "role": "data",
+        "displayName": "Severe Risk Ink",
+        "canonical": "#B3261E",
+        "oklch": "oklch(50.1% 0.178 29)",
+        "tonalRamp": [
+          "#210000",
+          "#4A0604",
+          "#791913",
+          "#AA2E24",
+          "#D25346",
+          "#EC8375",
+          "#FEB3A8",
+          "#FEE9E6"
+        ]
+      },
+      "risk-ink-no-travel": {
+        "role": "data",
+        "displayName": "No Travel Risk Ink",
+        "canonical": "#6A1B9A",
+        "oklch": "oklch(42.0% 0.190 308)",
+        "tonalRamp": [
+          "#140122",
+          "#330F4B",
+          "#572579",
+          "#7D3CAB",
+          "#9F60D1",
+          "#BD8CE8",
+          "#DCB7FF",
+          "#F4EAFE"
+        ]
+      },
+      "risk-ink-unknown": {
+        "role": "data",
+        "displayName": "Unknown Risk Ink",
+        "canonical": "#5F6366",
+        "oklch": "oklch(49.7% 0.007 240)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232527",
+          "#404244",
+          "#5E6264",
+          "#7F8386",
+          "#A2A5A8",
+          "#C7C9CB",
+          "#EDEFF0"
+        ]
+      },
+      "risk-ink-low-dark": {
+        "role": "data",
+        "displayName": "Low Risk Ink (dark)",
+        "canonical": "#5FCB8E",
+        "oklch": "oklch(76.2% 0.134 156)",
+        "tonalRamp": [
+          "#001004",
+          "#032D18",
+          "#054F2E",
+          "#167346",
+          "#349863",
+          "#6EB88B",
+          "#A1D8B5",
+          "#D4F9E1"
+        ]
+      },
+      "risk-ink-moderate-dark": {
+        "role": "data",
+        "displayName": "Moderate Risk Ink (dark)",
+        "canonical": "#F2CC4D",
+        "oklch": "oklch(85.6% 0.147 92)",
+        "tonalRamp": [
+          "#120A00",
+          "#2E2400",
+          "#514000",
+          "#755F08",
+          "#9C7F0E",
+          "#BDA34F",
+          "#DCC88B",
+          "#FCEEC4"
+        ]
+      },
+      "risk-ink-high-dark": {
+        "role": "data",
+        "displayName": "High Risk Ink (dark)",
+        "canonical": "#FF9E4D",
+        "oklch": "oklch(78.4% 0.149 58)",
+        "tonalRamp": [
+          "#1A0400",
+          "#3C1B00",
+          "#643403",
+          "#8F4F11",
+          "#BD6A1A",
+          "#D9935D",
+          "#F3BC93",
+          "#FFEADB"
+        ]
+      },
+      "risk-ink-severe-dark": {
+        "role": "data",
+        "displayName": "Severe Risk Ink (dark)",
+        "canonical": "#FF8A80",
+        "oklch": "oklch(75.9% 0.144 26)",
+        "tonalRamp": [
+          "#1D0102",
+          "#44100F",
+          "#702622",
+          "#9E3D38",
+          "#C45F58",
+          "#E08A82",
+          "#F9B6AE",
+          "#FEE9E6"
+        ]
+      },
+      "risk-ink-no-travel-dark": {
+        "role": "data",
+        "displayName": "No Travel Risk Ink (dark)",
+        "canonical": "#CDA0F5",
+        "oklch": "oklch(77.8% 0.127 308)",
+        "tonalRamp": [
+          "#11051A",
+          "#2F1A3F",
+          "#503268",
+          "#734D93",
+          "#966EB7",
+          "#B595D2",
+          "#D6BDED",
+          "#F4EAFE"
+        ]
+      },
+      "risk-ink-unknown-dark": {
+        "role": "data",
+        "displayName": "Unknown Risk Ink (dark)",
+        "canonical": "#9A9FA4",
+        "oklch": "oklch(70.0% 0.009 248)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232527",
+          "#3F4245",
+          "#5E6266",
+          "#7E8387",
+          "#A2A5A9",
+          "#C6C9CC",
+          "#EDEFF1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The verdict sentence only."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Product name in the sheet header."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heads, route names, trip summary."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanations, advice reasons, empty states."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Fact lines under titles; tabular figures."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Captions, legend entries, level labels."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "All button labels, sentence case."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Mono clock and ETAs scanned as figures."
+      },
+      "axis": {
+        "displayName": "Axis",
+        "purpose": "Mono tick and strip-end labels, scale bar."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet-lift",
+        "value": "0 1px 2px rgba(11,13,14,0.06), 0 12px 32px -8px rgba(11,13,14,0.18)",
+        "purpose": "Every surface floating over the map (light). CSS var --sheet-shadow."
+      },
+      {
+        "name": "sheet-lift-dark",
+        "value": "0 1px 2px rgba(0,0,0,0.5), 0 16px 40px -8px rgba(0,0,0,0.6)",
+        "purpose": "Same role in dark theme."
+      },
+      {
+        "name": "seated-option",
+        "value": "0 1px 2px rgba(0,0,0,0.12), 0 0 0 1px var(--mui-palette-divider)",
+        "purpose": "Selected segment in a segmented control."
+      },
+      {
+        "name": "thumb",
+        "value": "0 1px 3px rgba(0,0,0,0.25)",
+        "purpose": "Timeline slider thumb at rest."
+      },
+      {
+        "name": "thumb-halo",
+        "value": "0 0 0 5px var(--mui-palette-action-selected)",
+        "purpose": "Thumb hover/focus; 7px when active."
+      },
+      {
+        "name": "suggested-ring",
+        "value": "0 0 0 1.5px var(--mui-palette-background-paper), 0 0 0 3px var(--mui-palette-text-primary)",
+        "purpose": "Marks the suggested hour in the departure strip."
+      },
+      {
+        "name": "marker",
+        "value": "0 2px 8px rgba(0,0,0,0.35)",
+        "purpose": "Truck marker on the map."
+      },
+      {
+        "name": "route-badge",
+        "value": "0 1px 4px rgba(0,0,0,0.22)",
+        "purpose": "Route letter badges on the map."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The only easing; exponential ease-out for every transition. CSS var --ease-out."
+      },
+      {
+        "name": "duration-press",
+        "value": "120ms",
+        "purpose": "Button press transform."
+      },
+      {
+        "name": "duration-state",
+        "value": "160ms",
+        "purpose": "Colour, border and shadow state changes."
+      },
+      {
+        "name": "duration-move",
+        "value": "200ms",
+        "purpose": "Row selection wash, chevron rotation, strip height, results dim."
+      },
+      {
+        "name": "duration-fold",
+        "value": "220ms",
+        "purpose": "Sheet sections folding by height (form to summary, checkpoint list)."
+      },
+      {
+        "name": "rise",
+        "value": "260ms, translateY(6px) to 0 with fade",
+        "purpose": "New results and the legend ramp enter once."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce disables all transitions and animations",
+        "purpose": "Accessibility floor."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "600px"
+      },
+      {
+        "name": "md",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one solid ink action per view (Plan routes).",
+      "html": "<button class=\"ds-btn-primary\">Plan routes</button>",
+      "css": ".ds-btn-primary{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;background:#0B0D0E;color:#FBFBFA;border:0;border-radius:8px;padding:9px 16px;font-size:0.9rem;font-weight:550;cursor:pointer;transition:background-color 160ms,transform 120ms}.ds-btn-primary:hover{background:#2a2d30}.ds-btn-primary:active{transform:translateY(0.5px)}.ds-btn-primary:focus-visible{outline:1.5px solid #0B0D0E;outline-offset:2px}"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Secondary action: hairline border, ink text, border darkens on hover.",
+      "html": "<button class=\"ds-btn-outlined\">Try example</button>",
+      "css": ".ds-btn-outlined{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;background:transparent;color:#0B0D0E;border:1px solid rgba(11,13,14,0.08);border-radius:8px;padding:8px 15px;font-size:0.9rem;font-weight:550;cursor:pointer;transition:border-color 160ms}.ds-btn-outlined:hover{border-color:#5F6366}.ds-btn-outlined:focus-visible{outline:1.5px solid #0B0D0E;outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Small outlined field; focus turns the border ink, no coloured ring.",
+      "html": "<label class=\"ds-field\"><span>Gross weight</span><input value=\"42000\" /></label>",
+      "css": ".ds-field{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;display:flex;flex-direction:column;gap:4px;font-size:0.723rem;color:#5F6366;width:220px}.ds-field input{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;font-size:0.844rem;color:#0B0D0E;background:#FBFBFA;border:1px solid rgba(11,13,14,0.08);border-radius:8px;padding:8.5px 12px;outline:none;caret-color:#0B0D0E;transition:border-color 160ms}.ds-field input:hover{border-color:#9A9EA1}.ds-field input:focus{border-color:#0B0D0E}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented-group",
+      "description": "Wash track with a seated paper chip for the selected option (interval, heat layer).",
+      "html": "<div class=\"ds-seg\" role=\"group\"><button class=\"ds-seg-opt is-on\">Risk</button><button class=\"ds-seg-opt\">Wind</button><button class=\"ds-seg-opt\">Rain</button><button class=\"ds-seg-opt\">Snow</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:rgba(11,13,14,0.06)}.ds-seg-opt{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;border:0;background:transparent;color:#5F6366;font-size:0.8rem;font-weight:550;padding:4px 10px;border-radius:7px;cursor:pointer;transition:background-color 160ms,color 160ms}.ds-seg-opt:hover{color:#0B0D0E}.ds-seg-opt.is-on{background:#FBFBFA;color:#0B0D0E;box-shadow:0 1px 2px rgba(0,0,0,0.12),0 0 0 1px rgba(11,13,14,0.08)}.ds-seg-opt:focus-visible{outline:1.5px solid #0B0D0E;outline-offset:2px}"
+    },
+    {
+      "name": "Floating Sheet",
+      "kind": "card",
+      "refersTo": "sheet",
+      "description": "The one material for chrome over the map: paper, hairline, sheet lift.",
+      "html": "<aside class=\"ds-sheet\"><section><p class=\"ds-h\">Routes</p><p class=\"ds-b\">Sections inside are divided by hairlines, not cards.</p></section><section><p class=\"ds-b\">Second section.</p></section></aside>",
+      "css": ".ds-sheet{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;width:392px;background:#FBFBFA;color:#0B0D0E;border:1px solid rgba(11,13,14,0.08);border-radius:14px;box-shadow:0 1px 2px rgba(11,13,14,0.06),0 12px 32px -8px rgba(11,13,14,0.18);overflow:hidden}.ds-sheet section{padding:16px}.ds-sheet section+section{border-top:1px solid rgba(11,13,14,0.08)}.ds-h{margin:0 0 4px;font-size:0.9rem;font-weight:600;letter-spacing:-0.005em}.ds-b{margin:0;font-size:0.844rem;line-height:1.5;color:#5F6366}"
+    },
+    {
+      "name": "Route Row",
+      "kind": "custom",
+      "refersTo": "route-row",
+      "description": "Selectable route: letter tile inverts to ink when selected, RiskBar beneath.",
+      "html": "<button class=\"ds-route is-on\"><span class=\"ds-letter\">A</span><span class=\"ds-rbody\"><span class=\"ds-rtop\"><b>I-40 Fastest</b><em>Recommended</em><i>Up to High</i></span><span class=\"ds-rmeta\">412 mi · 6 h 05 min · arr Sun 14:20 CST</span><span class=\"ds-rbar\"><s style=\"width:70%;background:#2E8B57\"></s><s style=\"width:20%;background:#E0B000\"></s><s style=\"width:10%;background:#EF6C00\"></s></span></span></button>",
+      "css": ".ds-route{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;display:grid;grid-template-columns:28px 1fr;column-gap:10px;width:360px;text-align:left;padding:10px;border:0;border-radius:10px;background:transparent;cursor:pointer;transition:background-color 200ms cubic-bezier(0.16,1,0.3,1)}.ds-route:hover{background:rgba(11,13,14,0.04)}.ds-route.is-on{background:rgba(11,13,14,0.06)}.ds-route:focus-visible{outline:1.5px solid #0B0D0E;outline-offset:2px}.ds-letter{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:600;font-size:13px;border:1px solid rgba(11,13,14,0.08);background:#FBFBFA;color:#5F6366}.ds-route.is-on .ds-letter{background:#0B0D0E;color:#FBFBFA;border-color:#0B0D0E}.ds-rbody{display:flex;flex-direction:column;gap:4px;min-width:0}.ds-rtop{display:flex;gap:8px;align-items:baseline;font-size:0.723rem}.ds-rtop b{font-size:0.9rem;font-weight:600;color:#0B0D0E}.ds-rtop em{font-style:normal;font-weight:600;color:#1F6B45;flex:1}.ds-rtop i{font-style:normal;font-weight:600;color:#A84A00}.ds-rmeta{font-size:0.78rem;color:#5F6366;font-variant-numeric:tabular-nums}.ds-rbar{display:flex;gap:2px;height:4px}.ds-rbar s{display:block;border-radius:2px}"
+    },
+    {
+      "name": "Timeline Risk Rail",
+      "kind": "custom",
+      "refersTo": "timeline-dock",
+      "description": "Signature: the scrubber rail is the selected route's risk in time, hatched after arrival.",
+      "html": "<div class=\"ds-dock\"><div class=\"ds-top\"><button class=\"ds-play\" aria-label=\"Play\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18a1 1 0 0 0 0-1.69L9.54 5.98A.998.998 0 0 0 8 6.82\"/></svg></button><span class=\"ds-clock\">Sat 2:00 PM CST</span><span class=\"ds-off\">+6.0 h</span></div><div class=\"ds-rail\"><span class=\"ds-tick\" style=\"left:12.5%\"></span><span class=\"ds-thumb\" style=\"left:12.5%\"></span></div><div class=\"ds-axis\"><span>0h</span><span>12h</span><span>24h</span><span>36h</span><span>48h</span></div></div>",
+      "css": ".ds-dock{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;width:520px;padding:10px 16px 8px;background:#FBFBFA;border:1px solid rgba(11,13,14,0.08);border-radius:14px;box-shadow:0 1px 2px rgba(11,13,14,0.06),0 12px 32px -8px rgba(11,13,14,0.18)}.ds-top{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}.ds-play{width:34px;height:34px;border-radius:50%;border:0;background:#0B0D0E;color:#FBFBFA;display:grid;place-items:center;cursor:pointer;align-self:center}.ds-play:hover{opacity:0.88}.ds-clock{font-family:\"Geist Mono Variable\",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.01em;font-size:0.86rem;font-weight:600;color:#0B0D0E}.ds-off{font-family:\"Geist Mono Variable\",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.01em;font-size:0.75rem;color:#5F6366}.ds-rail{position:relative;height:10px;border-radius:4px;background:linear-gradient(90deg,#2E8B57 0 12.5%,#EF6C00 12.5% 20%,#E0B000 20% 30%,#2E8B57 30% 40%,transparent 40% 100%),repeating-linear-gradient(135deg,rgba(11,13,14,0.08) 0 3px,transparent 3px 6px)}.ds-thumb{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#FBFBFA;border:2px solid #0B0D0E;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,0.25);transition:box-shadow 160ms}.ds-thumb:hover{box-shadow:0 0 0 5px rgba(11,13,14,0.06)}.ds-tick{position:absolute;top:-6px;height:16px;width:1px;background:#0B0D0E;opacity:0.55}.ds-axis{font-family:\"Geist Mono Variable\",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.01em;display:flex;justify-content:space-between;font-size:10.5px;color:#5F6366;margin-top:6px}"
+    },
+    {
+      "name": "Departure Strip",
+      "kind": "custom",
+      "description": "Next 24 departure hours coloured by worst level; now and the suggested hour stand tall, suggested wears a double ring.",
+      "html": "<div class=\"ds-dep\"><span class=\"now\" style=\"background:#EF6C00\"></span><span class=\"\" style=\"background:#EF6C00\"></span><span class=\"\" style=\"background:#EF6C00\"></span><span class=\"\" style=\"background:#EF6C00\"></span><span class=\"\" style=\"background:#E0B000\"></span><span class=\"\" style=\"background:#E0B000\"></span><span class=\"sug\" style=\"background:#2E8B57\"></span><span class=\"\" style=\"background:#2E8B57\"></span><span class=\"\" style=\"background:#2E8B57\"></span><span class=\"\" style=\"background:#2E8B57\"></span><span class=\"\" style=\"background:#2E8B57\"></span><span class=\"\" style=\"background:#2E8B57\"></span></div>",
+      "css": ".ds-dep{display:flex;gap:2px;align-items:flex-end;height:24px;width:320px}.ds-dep span{flex:1;height:14px;border-radius:2px;opacity:0.78;transition:opacity 160ms,height 200ms cubic-bezier(0.16,1,0.3,1)}.ds-dep span:hover,.ds-dep .now,.ds-dep .sug{height:24px;opacity:1}.ds-dep .sug{box-shadow:0 0 0 1.5px #FBFBFA,0 0 0 3px #0B0D0E}"
+    },
+    {
+      "name": "Legend Chip",
+      "kind": "chip",
+      "refersTo": "legend-chip",
+      "description": "Compact map key: five risk swatches with names, paper chip with sheet lift.",
+      "html": "<div class=\"ds-legend\"><span><i style=\"background:#2E8B57\"></i>Low</span><span><i style=\"background:#E0B000\"></i>Moderate</span><span><i style=\"background:#EF6C00\"></i>High</span><span><i style=\"background:#C62828\"></i>Severe</span><span><i style=\"background:#6A1B9A\"></i>No Travel</span></div>",
+      "css": ".ds-legend{font-family:\"Geist Variable\",ui-sans-serif,system-ui,sans-serif;display:inline-flex;gap:10px;padding:6px 10px;background:#FBFBFA;border:1px solid rgba(11,13,14,0.08);border-radius:10px;box-shadow:0 1px 2px rgba(11,13,14,0.06),0 12px 32px -8px rgba(11,13,14,0.18);font-size:0.723rem;color:#0B0D0E}.ds-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.ds-legend i{width:8px;height:8px;border-radius:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Paper on the Map",
+    "overview": "The map is the bench and the interface is a sheet of paper resting on it. Every piece of chrome (the planning sheet, the timeline dock, the legend chip, map popups and zoom controls) is the same material: near-white paper, ink text, a hairline edge and one soft lift. Nothing on the paper is coloured for decoration. The basemap is a quiet neutral (Positron in light, a dark style in dark), so the only saturated thing on screen is the weather risk itself, painted on the route line, the rail and the swatches.\n\nDensity is operational rather than airy: 13.5 px body, 16 px sheet padding, rows separated by background washes, not boxes. Hierarchy comes from weight and size inside one family (Geist), with Geist Mono kept for readouts a dispatcher scans as figures: the timeline clock, axis ticks, checkpoint miles and ETAs. Dark theme is the same world inverted: a graphite sheet on a near-black bench, ink becomes light, and every risk text colour is re-tuned to keep 4.5:1.\n\nMotion is one curve, an exponential ease-out, at 120 to 260 ms. Things rise 6 px and fade in once when new results arrive, sections fold by height, and reduced motion turns all of it off.",
+    "keyCharacteristics": [
+      "One material for all chrome: paper, ink, hairline, one sheet shadow.",
+      "Colour belongs to data: risk levels and weather ramps; the chrome is achromatic.",
+      "Selection is shown by inverting to solid ink, not by an accent colour.",
+      "Focus is a border or outline change in ink, never a coloured glow.",
+      "Geist for words, Geist Mono for scanned readouts and axes.",
+      "Signature: the timeline rail is the selected route's risk ribbon in time."
+    ],
+    "rules": [
+      {
+        "name": "The Data Holds the Colour Rule",
+        "body": "Chrome is paper, ink and hairline. Saturated colour appears only where it encodes a risk level or a weather value (plus the info alert as state). If a colour does not answer \"how bad, where, when\", it does not belong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Greens Rule",
+        "body": "A risk level has a swatch for fills and an ink for words. Never set level text in the swatch colour; never fill a bar with the ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "Every risk swatch is paired with a written level name or a tooltip that names it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Is a Ruler Rule",
+        "body": "Geist Mono is for figures read off a scale or scanned in a column (clock, ETAs, miles on a strip, axis ticks, popup values). Numbers inside sentences and meta lines use Geist with `tabular-nums`. Never set words or headings in mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "No uppercase, no tracked-out labels, no overlines. Section heads are Title weight in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Lift Rule",
+        "body": "Anything floating over the map uses the sheet shadow and nothing heavier. Nothing inside the sheet casts a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** build every floating surface from paper, a 1px hairline and `--sheet-shadow`, at 14px (panels) or 10px (chips, popups).",
+      "**Do** mark selection by inverting to solid ink (route letter, segmented option, primary action) and keep rows flat with 4% and 6% washes.",
+      "**Do** write risk levels in the `--lvl-*` risk inks and fill with the swatches, always with the level named in text or a tooltip.",
+      "**Do** set clocks, ETAs, axis ticks and strip end labels in Geist Mono with tabular figures; set numbers inside sentences in Geist with `tabular-nums`.",
+      "**Do** animate with `cubic-bezier(0.16, 1, 0.3, 1)` at 120 to 260 ms; new results rise 6px and fade once; honour reduced motion.",
+      "**Do** show focus as an ink border (inputs) or a 1.5px ink outline offset 2px (everything else).",
+      "**Do** use gradients only to encode data: the hard-stop risk ribbon, the weather ramps, the post-arrival hatch."
+    ],
+    "donts": [
+      "**Don't** add colour to chrome: no tinted panels, brand accents, coloured focus rings, or decorative gradients and glows.",
+      "**Don't** wrap content inside the sheet in bordered cards or stack alert boxes; use sections and hairlines.",
+      "**Don't** use uppercase overlines, tracked-out labels or kickers above headings.",
+      "**Don't** put a shadow on anything inside the sheet, or anything heavier than the sheet lift on anything over the map.",
+      "**Don't** set level words in the risk swatch colours; they fail contrast on paper.",
+      "**Don't** set words or headings in Geist Mono."
+    ]
+  }
+}

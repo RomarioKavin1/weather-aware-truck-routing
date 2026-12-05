@@ -6,7 +6,8 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import type { Route } from '../api/types'
-import { LEVEL_COLOR, LEVEL_LABEL } from '../lib/risk'
+import { LEVEL_COLOR, LEVEL_INK, LEVEL_LABEL } from '../lib/risk'
+import { mono } from '../theme'
 
 interface Props {
   route: Route
@@ -23,71 +24,58 @@ export function RouteDetail({ route, onFocusCheckpoint }: Props) {
 
   return (
     <Box>
-      <Typography variant="overline" color="text.secondary">{route.name} · along the route</Typography>
+      <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', mb: 1 }}>
+        <Typography variant="caption" color="text.secondary">
+          {notable.length ? `${notable.length} of ${rows.length} checkpoints above Low` : `All ${rows.length} checkpoints Low`}
+        </Typography>
+      </Stack>
 
       {/* Segment strip, positioned by mile */}
-      <Box sx={{ position: 'relative', height: 14, borderRadius: 1, overflow: 'hidden', display: 'flex', mt: 0.5 }}>
+      <Box sx={{ display: 'flex', gap: '1px', height: 10, borderRadius: '3px', overflow: 'hidden' }}>
         {route.segments.map((s) => (
           <Tooltip key={s.from_mile} title={`Mile ${s.from_mile.toFixed(0)}–${s.to_mile.toFixed(0)}: ${LEVEL_LABEL[s.level]}`}>
             <Box sx={{ width: `${((s.to_mile - s.from_mile) / total) * 100}%`, bgcolor: LEVEL_COLOR[s.level] }} />
           </Tooltip>
         ))}
       </Box>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', mt: 0.25 }}>
-        <Typography variant="caption" color="text.secondary">
-          {route.checkpoints[0]?.eta_local} {route.checkpoints[0]?.eta_tz}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">{route.distance_mi.toFixed(0)} mi</Typography>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', mt: 0.5 }}>
+        <Typography sx={{ ...mono, fontSize: 10.5, color: 'text.secondary' }}>mi 0</Typography>
+        <Typography sx={{ ...mono, fontSize: 10.5, color: 'text.secondary' }}>mi {route.distance_mi.toFixed(0)}</Typography>
       </Stack>
 
-      <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', mt: 1.5, mb: 0.5 }}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {notable.length
-            ? `${notable.length} of ${rows.length} checkpoints above Low`
-            : `All ${rows.length} checkpoints are Low risk`}
-        </Typography>
-        <Button size="small" onClick={() => setShowAll((v) => !v)} sx={{ minWidth: 0, px: 1 }}>
-          {showAll ? 'Notable only' : 'Show all'}
-        </Button>
-      </Stack>
-
-      <Stack sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden', maxHeight: 320, overflowY: 'auto' }}>
+      <Stack sx={{ mt: 1, mx: -1.25 }}>
         {shown.map(({ cp, index }) => (
           <ButtonBase
             key={index}
             onClick={() => onFocusCheckpoint(index)}
             sx={{
-              display: 'grid', gridTemplateColumns: '52px 1fr auto', columnGap: 1, alignItems: 'center',
-              textAlign: 'left', px: 1.25, py: 0.9, borderBottom: '1px solid', borderColor: 'divider',
-              '&:last-of-type': { borderBottom: 0 }, '&:hover': { bgcolor: 'action.hover' },
+              display: 'grid', gridTemplateColumns: '10px 54px 1fr auto', columnGap: 1, alignItems: 'center',
+              textAlign: 'left', px: 1.25, py: 0.75, borderRadius: '8px',
+              transition: 'background-color 160ms', '&:hover': { bgcolor: 'action.hover' },
             }}
           >
-            <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>
-              mi {cp.mile.toFixed(0)}
-            </Typography>
+            <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: LEVEL_COLOR[cp.level] }} />
+            <Typography sx={{ ...mono, fontSize: '0.74rem', color: 'text.secondary' }}>mi {cp.mile.toFixed(0)}</Typography>
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+              <Typography sx={{ ...mono, fontSize: '0.78rem', fontWeight: 600 }}>
                 {cp.eta_local} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>{cp.eta_tz}</Box>
               </Typography>
               <Typography variant="caption" color="text.secondary" noWrap component="div">{cp.reasons[0]}</Typography>
             </Box>
-            <Box
-              component="span"
-              sx={{
-                fontSize: 11, fontWeight: 700, color: '#fff', borderRadius: 1, px: 0.75, py: 0.25,
-                bgcolor: LEVEL_COLOR[cp.level], whiteSpace: 'nowrap',
-              }}
-            >
+            <Typography variant="caption" sx={{ fontWeight: 600, color: LEVEL_INK[cp.level], whiteSpace: 'nowrap' }}>
               {LEVEL_LABEL[cp.level]}
-            </Box>
+            </Typography>
           </ButtonBase>
         ))}
         {shown.length === 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ p: 1.25 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ px: 1.25, py: 0.5 }}>
             No checkpoint reaches Moderate or worse at the time the truck passes it.
           </Typography>
         )}
       </Stack>
+      <Button size="small" onClick={() => setShowAll((v) => !v)} sx={{ mt: 0.5, ml: -1, color: 'text.secondary' }}>
+        {showAll ? 'Show notable checkpoints only' : `Show all ${rows.length} checkpoints`}
+      </Button>
     </Box>
   )
 }

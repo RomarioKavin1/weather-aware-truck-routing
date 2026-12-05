@@ -11,7 +11,7 @@ import {
   type MapGeoJSONFeature,
 } from 'maplibre-gl'
 import type { Checkpoint, HeatMetric, Plan, Route } from '../api/types'
-import { LEVEL_COLOR, LEVEL_LABEL, METRIC_RAMP, METRIC_VISIBLE_AT } from '../lib/risk'
+import { LEVEL_COLOR, LEVEL_INK, LEVEL_LABEL, METRIC_RAMP, METRIC_VISIBLE_AT } from '../lib/risk'
 import { positionAt } from '../lib/track'
 import { splitBySegments } from './geometry'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -20,7 +20,15 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 // once Vite bundles it. Point it at the worker file explicitly.
 maplibregl.setWorkerUrl(workerUrl)
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+const STYLE_URL = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' }
+const SOURCES = ['heat', 'routes', 'risk-segments', 'checkpoints', 'endpoints']
+const UNDER_LABELS = ['heat'] // drawn below basemap labels so place names stay readable
+
+/** Colours of the app's own layers, per theme (paper casing, ink endpoints). */
+const INK = {
+  light: { paper: '#FBFBFA', ink: '#0B0D0E', alt: '#8C9196', altHover: '#3B3F43' },
+  dark: { paper: '#141618', ink: '#ECEDEE', alt: '#6B7177', altHover: '#C9CDD1' },
+}
 const METRIC_KEY: Record<HeatMetric, string> = { risk: 'r', wind: 'w', rain: 'p', snow: 's' }
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
@@ -41,13 +49,13 @@ function checkpointPopupHtml(cp: Checkpoint, routeName: string): string {
   return `
     <div class="cp-popup">
       <div class="cp-head">
-        <span class="cp-badge" style="background:${color}">${LEVEL_LABEL[cp.level]}</span>
+        <span class="cp-badge" style="color:${LEVEL_INK[cp.level]}"><i style="background:${color}"></i>${LEVEL_LABEL[cp.level]}</span>
         <span class="cp-sub">${escapeHtml(routeName)} · mile ${cp.mile.toFixed(0)}</span>
       </div>
       <div class="cp-eta">${escapeHtml(cp.eta_local)} <span>${escapeHtml(cp.eta_tz)}</span>
         <em>+${cp.hours_from_departure.toFixed(1)} h</em></div>
       <table>
-        <tr><td>Wind</td><td>${fmt(cp.wind_mph, 1, 'mph')}${cp.gust_mph !== null ? ` <small>(gust ${cp.gust_mph.toFixed(0)})</small>` : ''}</td></tr>
+        <tr><td>Wind</td><td>${fmt(cp.wind_mph, 1, 'mph')}${cp.gust_mph !== null ? ` <small class="cp-gust">gust ${cp.gust_mph.toFixed(0)}</small>` : ''}</td></tr>
         <tr><td>Rain</td><td>${fmt(cp.rain_in_hr, 2, 'in/hr')}</td></tr>
         <tr><td>Snow</td><td>${fmt(cp.snow_in_hr, 2, 'in/hr')}</td></tr>
       </table>
@@ -73,27 +81,30 @@ export class MapController {
   private metric: HeatMetric = 'risk'
   private time = 0
   private heatVisible = true
+  private dark: boolean
   private popup = new maplibregl.Popup({ closeButton: true, maxWidth: '290px', offset: 10 })
   private hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8, className: 'route-hover' })
   private truck: maplibregl.Marker
   private badges: maplibregl.Marker[] = []
   private pendingFrame = 0
 
-  constructor(container: HTMLElement, callbacks: ControllerCallbacks) {
+  constructor(container: HTMLElement, callbacks: ControllerCallbacks, dark = false) {
     this.callbacks = callbacks
+    this.dark = dark
     this.map = new maplibregl.Map({
       container,
-      style: STYLE_URL,
+      style: STYLE_URL[dark ? 'dark' : 'light'],
       center: [-96, 39],
       zoom: 3.6,
       attributionControl: { compact: true },
       fadeDuration: 0,
     })
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    this.map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right')
+    this.map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'top-right')
     this.truck = new maplibregl.Marker({ element: truckElement() }).setLngLat([0, 0])
     this.ready = new Promise((resolve) => this.map.once('load', () => {
       this.setupLayers()
+      this.applyThemePaint()
       resolve()
     }))
   }
@@ -105,6 +116,50 @@ export class MapController {
 
   resize() {
     this.map.resize()
+  }
+
+  /** Space the floating panels cover, so fitting the plan keeps routes visible. */
+  private padding = { top: 60, bottom: 150, left: 50, right: 60 }
+  setPadding(p: { top: number; bottom: number; left: number; right: number }) {
+    this.padding = p
+  }
+
+  /**
+   * Swap the basemap for the theme. The app's sources and layers are carried
+   * into the new style (heat stays under the labels), so nothing is rebuilt.
+   */
+  async setDark(dark: boolean) {
+    await this.ready
+    if (dark === this.dark) return
+    this.dark = dark
+    this.map.setStyle(STYLE_URL[dark ? 'dark' : 'light'], {
+      transformStyle: (prev, next) => {
+        if (!prev) return next
+        const ours = new Set(SOURCES)
+        const custom = prev.layers.filter((l) => 'source' in l && ours.has(l.source as string))
+        const sources = { ...next.sources }
+        for (const id of SOURCES) if (prev.sources[id]) sources[id] = prev.sources[id]
+        const layers = [...next.layers]
+        const at = layers.findIndex((l) => l.type === 'symbol')
+        layers.splice(at < 0 ? layers.length : at, 0, ...custom.filter((l) => UNDER_LABELS.includes(l.id)))
+        layers.push(...custom.filter((l) => !UNDER_LABELS.includes(l.id)))
+        return { ...next, sources, layers }
+      },
+    })
+    this.map.once('style.load', () => this.applyThemePaint())
+  }
+
+  private applyThemePaint() {
+    const c = INK[this.dark ? 'dark' : 'light']
+    const m = this.map
+    m.setPaintProperty('routes-alt-casing', 'line-color', c.paper)
+    m.setPaintProperty('routes-alt', 'line-color', ['case', ['boolean', ['feature-state', 'hover'], false], c.altHover, c.alt])
+    m.setPaintProperty('route-selected-casing', 'line-color', c.paper)
+    m.setPaintProperty('checkpoints', 'circle-stroke-color', c.paper)
+    m.setPaintProperty('endpoints', 'circle-color', c.ink)
+    m.setPaintProperty('endpoints', 'circle-stroke-color', c.paper)
+    m.setPaintProperty('endpoints-label', 'text-color', c.ink)
+    m.setPaintProperty('endpoints-label', 'text-halo-color', c.paper)
   }
 
   // ---------- setup ----------
@@ -343,7 +398,7 @@ export class MapController {
     if (!this.plan) return
     const b = new maplibregl.LngLatBounds()
     for (const r of this.plan.routes) for (const c of r.geometry) b.extend(c)
-    this.map.fitBounds(b as LngLatBoundsLike, { padding: { top: 60, bottom: 150, left: 50, right: 60 }, duration: 800 })
+    this.map.fitBounds(b as LngLatBoundsLike, { padding: this.padding, duration: 900 })
   }
 
   // ---------- heatmap ----------

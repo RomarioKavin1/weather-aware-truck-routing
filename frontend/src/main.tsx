@@ -1,6 +1,5 @@
-import '@fontsource/inter/400.css'
-import '@fontsource/inter/600.css'
-import '@fontsource/inter/700.css'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './index.css'
 import CssBaseline from '@mui/material/CssBaseline'
@@ -12,8 +11,8 @@ import { theme } from './theme'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ThemeProvider theme={theme} defaultMode="system">
+      <CssBaseline enableColorScheme />
       <App />
     </ThemeProvider>
   </StrictMode>,

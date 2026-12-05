@@ -12,11 +12,11 @@ export function RiskBar({ miles }: { miles: Record<LevelName, number> }) {
     <Box
       role="img"
       aria-label={ORDER.filter((k) => miles[k] > 0).map((k) => `${LEVEL_LABEL[k]} ${miles[k].toFixed(0)} mi`).join(', ')}
-      sx={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', bgcolor: 'divider' }}
+      sx={{ display: 'flex', gap: '2px', height: 4, borderRadius: 2, overflow: 'hidden' }}
     >
       {ORDER.filter((k) => miles[k] > 0).map((k) => (
         <Tooltip key={k} title={`${LEVEL_LABEL[k]}: ${miles[k].toFixed(1)} mi`}>
-          <Box sx={{ width: `${(miles[k] / total) * 100}%`, minWidth: 3, bgcolor: LEVEL_COLOR[k] }} />
+          <Box sx={{ width: `${(miles[k] / total) * 100}%`, minWidth: 3, bgcolor: LEVEL_COLOR[k], borderRadius: 2 }} />
         </Tooltip>
       ))}
     </Box>

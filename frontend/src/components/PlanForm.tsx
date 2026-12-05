@@ -42,26 +42,26 @@ export function PlanForm({ value, onChange, loading, fieldErrors, onSubmit, onEx
 
   return (
     <Box component="form" onSubmit={submit} noValidate>
-      <Stack spacing={1.75}>
+      <Stack spacing={1.5}>
         <PlaceAutocomplete label="Origin" value={origin} onChange={(p: Place | null) => set('origin', p)} error={err('origin')} />
         <PlaceAutocomplete label="Destination" value={destination} onChange={(p: Place | null) => set('destination', p)} error={err('destination')} />
         <Stack direction="row" spacing={1.5}>
           <TextField
-            label="Departure"
+            label="Leave at (origin time)"
             type="datetime-local"
             value={departure}
             onChange={(e) => set('departure', e.target.value)}
             error={!!err('departure_local')}
-            helperText={err('departure_local') ?? 'Origin local time · empty = now'}
+            helperText={err('departure_local') ?? (departure ? undefined : 'Empty = leave now')}
             slotProps={{ inputLabel: { shrink: true }, htmlInput: { step: 900 } }}
             sx={{ flex: 1.4 }}
           />
           <TextField
-            label="Load weight"
+            label="Gross weight"
             value={weight}
             onChange={(e) => set('weight', e.target.value.replace(/[^\d]/g, ''))}
             error={!!err('weight_lb')}
-            helperText={err('weight_lb') ?? 'Cargo + truck'}
+            helperText={err('weight_lb')}
             slotProps={{
               htmlInput: { inputMode: 'numeric' },
               input: { endAdornment: <InputAdornment position="end">lb</InputAdornment> },
@@ -73,7 +73,7 @@ export function PlanForm({ value, onChange, loading, fieldErrors, onSubmit, onEx
         <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
           <Box>
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5 }}>
-              Weather checkpoint every
+              Checkpoint every
             </Typography>
             <ToggleButtonGroup
               size="small"
@@ -83,15 +83,15 @@ export function PlanForm({ value, onChange, loading, fieldErrors, onSubmit, onEx
               aria-label="Checkpoint interval"
             >
               {[10, 25, 50].map((v) => (
-                <ToggleButton key={v} value={v} sx={{ px: 1.5 }}>{v} mi</ToggleButton>
+                <ToggleButton key={v} value={v} sx={{ px: 1.25 }}>{v} mi</ToggleButton>
               ))}
             </ToggleButtonGroup>
           </Box>
           <Tooltip title="Adds FMCSA hours-of-service stops (30-min break after 8 h driving, 10-h rest after 11 h), so later checkpoints use the weather at the time the truck really gets there.">
             <FormControlLabel
               control={<Switch size="small" checked={hos} onChange={(e) => set('hos', e.target.checked)} />}
-              label={<Typography variant="body2">Rest breaks</Typography>}
-              sx={{ mr: 0 }}
+              label={<Typography variant="body2" color="text.secondary">Rest breaks</Typography>}
+              sx={{ mr: 0, mt: 2, gap: 0.5 }}
             />
           </Tooltip>
         </Stack>
@@ -100,7 +100,7 @@ export function PlanForm({ value, onChange, loading, fieldErrors, onSubmit, onEx
           <Button type="submit" variant="contained" size="large" fullWidth disabled={loading}>
             {loading ? 'Planning…' : 'Plan routes'}
           </Button>
-          <Button variant="outlined" onClick={onExample} disabled={loading} sx={{ flexShrink: 0 }}>
+          <Button variant="outlined" size="large" onClick={onExample} disabled={loading} sx={{ flexShrink: 0 }}>
             Try example
           </Button>
         </Stack>

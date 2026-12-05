@@ -1,51 +1,98 @@
 html, body, #root { height: 100%; }
+body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+@media (max-width: 899px) { body { overflow: auto; } }
 
-/* Checkpoint popup (rendered by MapLibre outside React) */
-.maplibregl-popup-content { border-radius: 10px; padding: 12px 14px; font-family: Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(15, 61, 62, 0.18); }
-.cp-popup { font-size: 12.5px; color: #1B2524; min-width: 220px; }
-.cp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; padding-right: 14px; }
-.cp-badge { color: #fff; font-weight: 700; font-size: 11px; border-radius: 6px; padding: 2px 7px; }
-.cp-sub { color: #5B6766; }
-.cp-eta { font-weight: 650; font-size: 13.5px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-.cp-eta span { color: #5B6766; font-weight: 500; }
-.cp-eta em { font-style: normal; color: #5B6766; font-weight: 500; margin-left: 6px; }
-.cp-popup table { border-collapse: collapse; width: 100%; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+/* Browser surfaces take the palette too. */
+::selection { background: var(--mui-palette-text-primary); color: var(--mui-palette-background-paper); }
+* { scrollbar-width: thin; scrollbar-color: var(--mui-palette-divider) transparent; }
+input, textarea { caret-color: var(--mui-palette-text-primary); }
+:focus-visible { outline: 1.5px solid var(--mui-palette-text-primary); outline-offset: 2px; }
+
+:root {
+  --sheet-shadow: 0 1px 2px rgba(11, 13, 14, 0.06), 0 12px 32px -8px rgba(11, 13, 14, 0.18);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --lvl-low: #1F6B45; --lvl-moderate: #7A5E00; --lvl-high: #A84A00;
+  --lvl-severe: #B3261E; --lvl-no-travel: #6A1B9A; --lvl-unknown: #5F6366;
+}
+.dark {
+  --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px -8px rgba(0, 0, 0, 0.6);
+  --lvl-low: #5FCB8E; --lvl-moderate: #F2CC4D; --lvl-high: #FF9E4D;
+  --lvl-severe: #FF8A80; --lvl-no-travel: #CDA0F5; --lvl-unknown: #9A9FA4;
+}
+
+/* New results rise into place once. */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 260ms var(--ease-out) both; }
+
+/* ---------- MapLibre chrome (rendered outside React) ---------- */
+.maplibregl-popup-content {
+  border-radius: 10px; padding: 12px 14px; font-family: inherit;
+  background: var(--mui-palette-background-paper); color: var(--mui-palette-text-primary);
+  border: 1px solid var(--mui-palette-divider); box-shadow: var(--sheet-shadow);
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--mui-palette-background-paper); }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--mui-palette-background-paper); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--mui-palette-background-paper); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--mui-palette-background-paper); }
+.maplibregl-popup-close-button { font-size: 18px; padding: 2px 8px; color: var(--mui-palette-text-secondary); border-radius: 0 10px 0 6px; }
+.maplibregl-popup-close-button:hover { background: var(--mui-palette-action-hover); }
+.cp-popup { font-size: 12.5px; min-width: 220px; }
+.cp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding-right: 16px; }
+.cp-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; }
+.cp-badge i { width: 9px; height: 9px; border-radius: 2px; }
+.cp-sub { color: var(--mui-palette-text-secondary); }
+.cp-eta { font-family: var(--font-mono); font-weight: 600; font-size: 13px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.cp-eta span, .cp-eta em { color: var(--mui-palette-text-secondary); font-weight: 400; font-style: normal; }
+.cp-eta em { margin-left: 6px; }
+.cp-popup table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
 .cp-popup td { padding: 2px 0; }
-.cp-popup td:first-child { color: #5B6766; width: 52px; }
-.cp-popup ul { margin: 0; padding: 6px 0 0 16px; border-top: 1px solid #E2E7E6; }
+.cp-popup td:last-child { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.cp-gust { font-family: "Geist Variable", system-ui, sans-serif; color: var(--mui-palette-text-secondary); }
+.cp-popup td:first-child { color: var(--mui-palette-text-secondary); width: 52px; }
+.cp-popup ul { margin: 0; padding: 8px 0 0 16px; border-top: 1px solid var(--mui-palette-divider); }
 .cp-popup li { margin: 2px 0; }
-.maplibregl-popup-close-button { font-size: 18px; padding: 2px 8px; }
 .route-hover .maplibregl-popup-content { padding: 5px 9px; font-size: 12px; }
 .route-hover .maplibregl-popup-tip { display: none; }
 
+.maplibregl-ctrl-group { background: var(--mui-palette-background-paper); border: 1px solid var(--mui-palette-divider); box-shadow: var(--sheet-shadow) !important; border-radius: 9px; overflow: hidden; }
+.maplibregl-ctrl-group button + button { border-top-color: var(--mui-palette-divider); }
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+.maplibregl-ctrl-scale { background: var(--mui-palette-background-paper); color: var(--mui-palette-text-secondary); border-color: var(--mui-palette-text-secondary); font: 10px var(--font-mono); }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+.dark .maplibregl-ctrl-attrib { background: rgba(20, 22, 24, 0.8); color: #9A9FA4; }
+.dark .maplibregl-ctrl-attrib a { color: #C9CDD1; }
+.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
 /* Truck position marker driven by the timeline */
 .truck-marker {
-  width: 30px; height: 30px; border-radius: 50%;
+  width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center;
-  background: #0F3D3E; color: #F2C14E;
-  border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  background: var(--mui-palette-text-primary); color: var(--mui-palette-background-paper);
+  border: 2px solid var(--mui-palette-background-paper); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
 }
 
 /* Route letter badges */
 .route-badge {
-  width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; cursor: pointer;
-  background: #78909c; color: #fff; font: 700 12px Inter, system-ui, sans-serif;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3); padding: 0;
+  position: relative; width: 24px; height: 24px; border-radius: 7px; padding: 0; cursor: pointer;
+  border: 1px solid var(--mui-palette-divider);
+  background: var(--mui-palette-background-paper); color: var(--mui-palette-text-secondary);
+  font: 600 12px "Geist Variable", system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 160ms var(--ease-out), background-color 160ms, color 160ms;
 }
-.route-badge:hover { background: #37474f; }
-.route-badge.selected { background: #0F3D3E; width: 30px; height: 30px; font-size: 13px; z-index: 2; }
+.route-badge:hover { color: var(--mui-palette-text-primary); transform: scale(1.08); }
+.route-badge.selected {
+  background: var(--mui-palette-text-primary); color: var(--mui-palette-background-paper);
+  border-color: var(--mui-palette-background-paper); width: 28px; height: 28px; font-size: 13px; z-index: 2;
+}
 .route-badge.recommended::after {
-  content: '★'; position: absolute; top: -9px; right: -9px; font-size: 12px; color: #F2C14E;
-  text-shadow: 0 0 2px #0F3D3E, 0 0 2px #0F3D3E;
+  content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%;
+  background: #2E8B57; border: 1.5px solid var(--mui-palette-background-paper);
 }
-.route-badge:focus-visible { outline: 3px solid #F2C14E; outline-offset: 1px; }
+.route-badge:focus-visible { outline: 1.5px solid var(--mui-palette-text-primary); outline-offset: 2px; }
 
-/* Phones: the timeline panel needs the bottom of the map. */
-@media (max-width: 899px) {
-  .maplibregl-ctrl-scale { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+@media (max-width: 899px) { .maplibregl-ctrl-scale { display: none; } }

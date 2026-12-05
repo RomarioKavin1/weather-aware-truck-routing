@@ -1,11 +1,10 @@
-import StarRounded from '@mui/icons-material/StarRounded'
 import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
-import Chip from '@mui/material/Chip'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import type { LevelName, Route } from '../api/types'
-import { LEVEL_COLOR, LEVEL_LABEL, formatDuration } from '../lib/risk'
+import { LEVEL_INK, LEVEL_LABEL, formatDuration } from '../lib/risk'
+import { nums } from '../theme'
 import { RiskBar } from './RiskBar'
 
 interface Props {
@@ -15,70 +14,67 @@ interface Props {
   onSelect: () => void
 }
 
-const STAT_LEVELS: LevelName[] = ['NO_TRAVEL', 'SEVERE', 'HIGH']
+const RISKY: LevelName[] = ['NO_TRAVEL', 'SEVERE', 'HIGH']
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <Box>
-      <Typography variant="caption" color="text.secondary" component="div" sx={{ lineHeight: 1.2 }}>{label}</Typography>
-      <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
-    </Box>
-  )
+/** "Sun 06 Dec 08:56" → "Sun 08:56": the trip is under a week, so weekday + time is unambiguous. */
+const arrival = (local: string) => {
+  const p = local.split(' ')
+  return p.length === 4 ? `${p[0]} ${p[3]}` : local
 }
 
+/** One route as a selectable row: letter, facts, risk ribbon, and the miles that matter. */
 export function RouteCard({ route, selected, hos, onSelect }: Props) {
-  const s = route.summary
-  const notRecommendedNoTravel = s.miles_by_level.NO_TRAVEL > 0
+  const m = route.summary.miles_by_level
+  const risky = RISKY.filter((k) => m[k] > 0)
+  const worst = route.summary.max_level
   return (
     <ButtonBase
       onClick={onSelect}
       aria-pressed={selected}
       sx={{
-        display: 'block', width: '100%', textAlign: 'left', borderRadius: 2, p: 1.75,
-        border: '1.5px solid', borderColor: selected ? 'primary.main' : 'divider',
-        bgcolor: selected ? 'rgba(15,61,62,0.04)' : 'background.paper',
-        transition: 'border-color 120ms, background-color 120ms',
-        '&:hover': { borderColor: selected ? 'primary.main' : '#b9c4c2' },
+        display: 'grid', gridTemplateColumns: '28px 1fr', columnGap: 1.25, width: '100%', textAlign: 'left',
+        px: 1.25, py: 1.25, borderRadius: '10px', alignItems: 'start',
+        bgcolor: selected ? 'action.selected' : 'transparent',
+        transition: 'background-color 200ms var(--ease-out)',
+        '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
       }}
     >
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.25 }}>
-        <Typography variant="h2" component="h3">{route.name}</Typography>
-        {route.recommended && (
-          <Chip icon={<StarRounded />} label="Recommended" size="small" color="primary" sx={{ height: 22, fontWeight: 600 }} />
-        )}
-        {route.tags.map((t) => (
-          <Chip key={t} label={t} size="small" variant="outlined" sx={{ height: 22 }} />
-        ))}
-        <Box  sx={{ flex: 1 }}/>
-        <Typography variant="caption" color="text.secondary">#{route.rank}</Typography>
-      </Stack>
-
-      <Stack direction="row" spacing={2.5} sx={{ mb: 1.25 }}>
-        <Stat label="Distance" value={`${route.distance_mi.toFixed(0)} mi`} />
-        <Stat label={hos ? 'Trip time' : 'Drive time'} value={formatDuration(route.elapsed_s)} />
-        <Stat label="Arrives" value={`${route.arrival_local} ${route.arrival_tz}`} />
-      </Stack>
-
-      <RiskBar miles={s.miles_by_level} />
-
-      <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", mt: 1 }} useFlexGap>
-        {STAT_LEVELS.map((k) => (
-          <Stack key={k} direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: LEVEL_COLOR[k] }} />
-            <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              {LEVEL_LABEL[k]} <b>{s.miles_by_level[k].toFixed(0)} mi</b>
-            </Typography>
+      <Box
+        sx={{
+          width: 28, height: 28, borderRadius: '8px', display: 'grid', placeItems: 'center', fontWeight: 600, fontSize: 13,
+          border: '1px solid', transition: 'background-color 200ms var(--ease-out), color 200ms',
+          borderColor: selected ? 'text.primary' : 'divider',
+          bgcolor: selected ? 'text.primary' : 'background.paper', color: selected ? 'background.paper' : 'text.secondary',
+        }}
+      >
+        {route.id}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', minHeight: 28, pt: 0.4 }}>
+          <Typography variant="h3" component="h3">{route.name}</Typography>
+          {route.recommended && (
+            <Typography variant="caption" sx={{ fontWeight: 600, color: LEVEL_INK.LOW }}>Recommended</Typography>
+          )}
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ flex: 1 }}>{route.tags.join(' · ')}</Typography>
+          <Typography variant="caption" sx={{ fontWeight: 600, color: worst === 'LOW' ? 'text.secondary' : LEVEL_INK[worst], whiteSpace: 'nowrap' }}>
+            {worst === 'LOW' ? 'All Low' : `Up to ${LEVEL_LABEL[worst]}`}
+          </Typography>
+        </Stack>
+        <Typography sx={{ ...nums, fontSize: '0.78rem', color: 'text.secondary', mb: 1 }} noWrap>
+          {route.distance_mi.toFixed(0)} mi · {formatDuration(route.elapsed_s)}{hos ? ' incl. rest' : ''} · arr {arrival(route.arrival_local)} {route.arrival_tz}
+        </Typography>
+        <RiskBar miles={m} />
+        {risky.length > 0 && (
+          <Stack direction="row" spacing={1.5} sx={{ mt: 0.75 }}>
+            {risky.map((k) => (
+              <Typography key={k} sx={{ ...nums, fontSize: '0.75rem', color: LEVEL_INK[k], fontWeight: 600 }}>
+                {m[k].toFixed(0)} mi {LEVEL_LABEL[k]}
+              </Typography>
+            ))}
+            <Typography sx={{ ...nums, fontSize: '0.75rem', color: 'text.secondary' }}>avg {route.summary.avg_risk.toFixed(2)}/4</Typography>
           </Stack>
-        ))}
-        <Typography variant="caption" color="text.secondary">
-          Avg risk <b>{s.avg_risk.toFixed(2)}</b>/4
-        </Typography>
-      </Stack>
-      {notRecommendedNoTravel && (
-        <Typography variant="caption" color="#6A1B9A" component="div" sx={{ fontWeight: 600, mt: 0.75 }}>
-          Passes through No Travel conditions
-        </Typography>
-      )}
+        )}
+      </Box>
     </ButtonBase>
   )
 }
