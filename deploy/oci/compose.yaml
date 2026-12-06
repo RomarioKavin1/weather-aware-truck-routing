@@ -1,4 +1,4 @@
-# Runs the app on a single VM. Everything lives in this folder on the server:
+# Runs the app on a single VM, served at https://$SITE_DOMAIN by Caddy. Everything lives in this folder on the server:
 #   docker compose down -v && rm -rf ~/spotter-takehome   removes it completely.
 name: spotter-takehome
 
@@ -9,6 +9,7 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379/0
+      DJANGO_ALLOWED_HOSTS: ${SITE_DOMAIN},localhost,127.0.0.1
     depends_on: [redis]
     mem_limit: 500m
 
@@ -18,12 +19,20 @@ services:
     command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
     mem_limit: 96m
 
-  # Cloudflare quick tunnel: public HTTPS URL, no open ports, no domain needed.
-  # The URL is random and changes when this container restarts:
-  #   docker compose logs tunnel | grep trycloudflare.com
-  tunnel:
-    image: cloudflare/cloudflared:latest
+  # HTTPS reverse proxy on ports 80/443 for SITE_DOMAIN (set in .env).
+  caddy:
+    image: caddy:2-alpine
     restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "--url", "http://app:8000"]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certificates: keep them across restarts
+      - caddy_config:/config
     depends_on: [app]
     mem_limit: 96m
+
+volumes:
+  caddy_data:
+  caddy_config:

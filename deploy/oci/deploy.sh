@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Build the image locally for the server's CPU, ship it over SSH and restart.
-# Usage: deploy/oci/deploy.sh [ssh-host]      (default host alias: OCI_AMD_1)
+# Usage: deploy/oci/deploy.sh [ssh-host] [domain]
+#   defaults: OCI_AMD_1, truck.cruciblebench.xyz
+# The domain's DNS A record must point at the server, with ports 80/443 open.
 set -euo pipefail
 HOST="${1:-OCI_AMD_1}"
+DOMAIN="${2:-truck.cruciblebench.xyz}"
 REMOTE_DIR="spotter-takehome"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ARCH="$(ssh "$HOST" uname -m)"
@@ -14,12 +17,13 @@ docker buildx build --platform "$PLATFORM" -t weather-aware-truck-routing:latest
 echo "==> Shipping image to $HOST"
 docker save weather-aware-truck-routing:latest | gzip | ssh "$HOST" "docker load"
 
-echo "==> Syncing compose file"
+echo "==> Syncing compose file and Caddyfile"
 ssh "$HOST" "mkdir -p ~/$REMOTE_DIR"
-scp "$ROOT/deploy/oci/compose.yaml" "$HOST:$REMOTE_DIR/compose.yaml"
-ssh "$HOST" "cd ~/$REMOTE_DIR && test -f .env || { echo 'DJANGO_SECRET_KEY='\$(head -c 32 /dev/urandom | base64 | tr -d '/+=') > .env; chmod 600 .env; }"
+scp "$ROOT/deploy/oci/compose.yaml" "$ROOT/deploy/oci/Caddyfile" "$HOST:$REMOTE_DIR/"
+ssh "$HOST" "cd ~/$REMOTE_DIR && test -f .env || { echo 'DJANGO_SECRET_KEY='\$(head -c 32 /dev/urandom | base64 | tr -d '/+=') > .env; chmod 600 .env; }; sed -i '/^SITE_DOMAIN=/d' .env; echo SITE_DOMAIN=$DOMAIN >> .env"
 
 echo "==> Starting"
-ssh "$HOST" "cd ~/$REMOTE_DIR && docker compose up -d && docker image prune -f >/dev/null"
+ssh "$HOST" "cd ~/$REMOTE_DIR && docker compose up -d --remove-orphans && docker image prune -f >/dev/null"
 sleep 8
-ssh "$HOST" "cd ~/$REMOTE_DIR && docker compose ps && docker compose logs tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1"
+ssh "$HOST" "cd ~/$REMOTE_DIR && docker compose ps"
+echo "==> https://$DOMAIN"

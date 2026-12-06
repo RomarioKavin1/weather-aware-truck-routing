@@ -2,6 +2,8 @@
 
 A React + Django app that helps a truck driver choose the safest route for a trip, balancing forecast weather, load weight and travel time.
 
+**Live app:** https://truck.cruciblebench.xyz
+
 Enter an origin, a destination, a departure time and a load weight. The app:
 
 1. gets **three truck routes** (truck speeds, not car speeds),
@@ -155,7 +157,7 @@ CI runs the backend tests, the frontend lint, tests, type check and build on eve
 
 ## Deployment
 
-The app is a single Docker image: Django serves the API and the built React app through WhiteNoise. `deploy/oci/` holds a Compose file for a small VM: the app, Redis, and a Cloudflare quick tunnel for HTTPS without opening ports. `deploy/oci/deploy.sh` builds the image, copies it to the server over SSH and restarts it.
+The app is a single Docker image: Django serves the API and the built React app through WhiteNoise. `deploy/oci/` holds a Compose file for a small VM: the app, Redis, and Caddy, which serves HTTPS on the site's domain with an automatically renewed Let's Encrypt certificate. `deploy/oci/deploy.sh [host] [domain]` builds the image, copies it to the server over SSH and restarts it. The domain's DNS must point at the server, with ports 80 and 443 open.
 
 ## Limitations and next steps
 
